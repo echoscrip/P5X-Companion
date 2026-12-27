@@ -27,7 +27,7 @@ def paired_inventory(snapshot):
     return snapshot.parent/'Companion latest'/'Inventory.json'
 
 READER=ROOT/'reader.py'
-SHA='A4B8C7BA55B1115C685FA76A1114A13B0A8B0461D29474CCBD0DFDE6934CC8DE'
+SHA='8FE28422181951D3E3327141385250703365F4AF9C51F0DDA043CC249A4B3F85'
 def ensure(ok,error):
     if not ok: raise ValueError(error)
 def read_checked(path,limit):
@@ -213,7 +213,7 @@ def build(data,allow_candidates=False):
           'unmappedWearers':sum(not x['name'] for x in roster if x['slotKeys']),
           'sets':len({r['set_code'] for r in cards}),'setConfidence':dict(Counter(x['match'] for x in [setinfo(n) for n in sorted({r['set_code'] for r in cards})])),
           'simulatorRows':len(party),'simulatorReasons':dict(reasons)}
-    public={'format':'p5x-inventory','version':2,'scope':'single card list and equipment evidence',
+    public={'format':'p5x-inventory','version':2,'scope':'single card list with available roster and equipment evidence',
             'coverage':{'completeRosterVerified':False,'characterTotalsVerified':False,
                         'includesCandidateSetsInPatch':allow_candidates},
             'units':'Percent stats use percentage points; raw_f32 holds the original fraction. cardBonuses are sums of card lines, not final stats or set effects.',
@@ -407,6 +407,11 @@ def wait_for_client(log,cancel,probe=None):
         cancel.wait(1.2)
     raise ValueError('Cancelled.' if cancel.is_set() else 'The game did not open within five minutes.')
 
+def archive_summary(note):
+    return (f"{note['cards']:,} cards | {note['knownAwareness']} with Awareness | "
+            f"{note['equippedFiveStarRanks']} with 5-star ranks")
+
+
 def execute(opt,log,cancel):
     if opt.capture:
         mode=wait_for_client(log,cancel) if opt.capture=='launch' else opt.capture
@@ -417,10 +422,10 @@ def execute(opt,log,cancel):
     ensure(not cancel.is_set(),'Cancelled.')
     log('Validating inventory and writing selected formats...')
     folder,note=write_exports(raw,Path(opt.out),opt.formats,opt.candidates)
-    log(f"{note['cards']:,} cards | {note['wearers']} wearers | {note['simulatorRows']} eligible simulator rows")
+    log(archive_summary(note)+f" | {note['simulatorRows']} eligible set patches")
     if 'inventory' in opt.formats:
         log(f"Archive ready: {note['cards']:,} cards. Link "+str(paired_inventory(folder)))
-    return folder
+    return folder,note
 
 def open_folder(folder):
     if sys.platform=='win32':
@@ -491,11 +496,14 @@ def gui(out=None):
             if kind=='status':status.set(data);continue
             busy[0]=False;start.config(state='normal');stop.config(state='disabled')
             if kind=='ok':
+                data,note=data
+                summary=archive_summary(note)
                 last[0]=data;show.config(state='normal');status_line.config(fg='#146247')
                 if (data/'Inventory.json').is_file() and paired_inventory(data).is_file():
                     link.config(state='normal');copy.config(state='normal')
-                    status.set('Archive ready. Link this file once, then use Live import to review new logins.')
+                    summary+='\nLink this file once, then use Live import to review new logins.'
                     location.set(str(paired_inventory(data)))
+                status.set(summary)
             else:
                 status.set('Not exported: '+data);status_line.config(fg='#9a1b35')
         win.after(100,poll)
@@ -555,7 +563,8 @@ def main():
         capture('ingame',print,threading.Event(),True)
         print('Preflight passed. No capture started. A real game connection has not been tested.')
     elif opt.input or opt.capture:
-        print('Saved:',execute(opt,lambda x:print(x,flush=True),threading.Event()))
+        folder,_=execute(opt,lambda x:print(x,flush=True),threading.Event())
+        print('Saved:',folder)
     else:
         try:gui(opt.out)
         except ImportError as e:

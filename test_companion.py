@@ -1,4 +1,5 @@
 """Synthetic offline tests: no game, live capture, credentials or administrator access."""
+import csv
 import hashlib
 import ipaddress
 import json
@@ -53,6 +54,26 @@ def weapon(template,rank,owner=1011):
 def sample():
     records = [(220801,[242]), (220802,[263]), (220803,[281]), (220804,[341]), (231901,[262,272])]
     return field(7,b''.join(fake_item(t,i+1,m) for i,(t,m) in enumerate(records))+val(2,1))
+
+
+def character(code, rank, extra=b''):
+    # Synthetic progression and a nested skill value deliberately unlike A.
+    body = (val(2,code)+val(3,45)+val(4,5)+val(5,3)+field(9,val(1,4))+
+            (b'' if rank is None else val(13,rank))+val(20,2)+val(20,3)+extra)
+    return field(1,body)
+
+
+def message(kind, body):
+    return struct.pack('>II',8+len(body),kind)+body
+
+
+def trailer():
+    return b''.join(field(k,val(1,0)) for k in (8,9,10,11))
+
+
+def login():
+    return (weapon(210104,0)+sample()+trailer()+message(1200,character(1011,6))+
+            message(4102,character(1011,2)+character(1021,0))+message(1177,b''))
 
 
 def pcap_header(kind=1, order='<'):
@@ -123,8 +144,60 @@ class CompanionTests(unittest.TestCase):
         legacy['other']={'1011':210104}
         self.assertNotIn('weaponRefine',app['build'](legacy)[0]['characters'][0])
 
+    def test_separate_roster_and_equipment(self):
+        ranks = list(range(7))+[None]
+        rows = b''.join(character(1011+10*i,v) for i,v in enumerate(ranks))
+        prefix = weapon(210104,6)+weapon(210203,1,1021)+sample()
+        data = parse(prefix+trailer()+message(4102,rows))
+        inv,patch = app['build'](data)
+        self.assertEqual(patch,app['build'](parse(prefix))[1])
+        self.assertEqual(inv['summary']['knownAwareness'],7)
+        self.assertFalse(inv['coverage']['completeRosterVerified'])
+        self.assertEqual([r.get('awareness') for r in inv['characters']],ranks)
+        self.assertTrue(all(r['owned'] for r in inv['characters']))
+        self.assertEqual(data['profiles']['1011'],{'owned':True,'awareness':0,'weaponRefine':6})
+        self.assertEqual(data['profiles']['1021'],{'owned':True,'awareness':1,'weaponRefine':1})
+        self.assertEqual(inv['characters'][1]['weaponStars'],4)
+        self.assertEqual(data['profiles']['1081'],{'owned':True})
+        self.assertNotIn('otherEquipmentTemplate',data['profiles']['1031'])
+        self.assertEqual(inv['characters'][2]['slotKeys'],{})
+        self.assertEqual(set(data),{'cards','other','profiles','group_bytes'})
+
+    def test_optional_roster_fails_closed(self):
+        base = weapon(210104,0)+sample()
+        good = character(1011,3)
+        valid = message(4102,good)
+        wrong_wire = character(1011,None,field(13,b'0'))
+        broken = (good,valid, # no inventory boundary
+                  trailer()+message(2000,valid),trailer()+message(4102,field(3,good)),
+                  trailer()+valid[:-1],trailer()+valid+valid,
+                  trailer()+struct.pack('>II',7,4102)+valid,
+                  trailer()+message(4102,field(1,val(2,1011)+val(13,2))),
+                  trailer()+message(4102,wrong_wire),
+                  trailer()+message(4102,character(1011,0,val(13,1))),
+                  trailer()+message(4102,good+character(1011,2)),
+                  trailer()+message(4102,good+character(1021,7)),
+                  trailer()+message(4102,good+character(999,5)))
+        expected = parse(base)
+        for suffix in broken:
+            self.assertEqual(parse(base+suffix),expected)
+        self.assertEqual(parse(login())['profiles']['1011']['awareness'],2)
+
+    def test_roster_in_paired_files_and_csv(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder,note = app['write_exports'](parse(login()),Path(td),['inventory','csv','simulator'])
+            latest = app['paired_inventory'](folder)
+            self.assertEqual(note['knownAwareness'],2)
+            self.assertIn('2 with Awareness',app['archive_summary'](note))
+            self.assertEqual(latest.read_bytes(),(folder/'Inventory.json').read_bytes())
+            self.assertEqual(app['build'](app['read_input'](latest)),app['build'](parse(login())))
+            with (folder/'Characters.csv').open(encoding='utf-8-sig',newline='') as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual([(r['awareness'],r['weaponRefine']) for r in rows],[('2','0'),('0','')])
+            self.assertNotIn('awareness',(folder/'Simulator-sets.json').read_text())
+
     def test_transport_parity(self):
-        payload = weapon(210104,0)+sample()
+        payload = login()
         expected = app['build'](parse(payload))
         for kind in (1,0,113,276,101):
             for order in ('<','>'):
@@ -232,7 +305,7 @@ class CompanionTests(unittest.TestCase):
                 r,w=os.pipe()
                 self.stdout=os.fdopen(r,'rb',buffering=0)
                 self.writer=os.fdopen(w,'wb',buffering=0)
-                self.data=pcap_header()+packet(bytes(16384),0)+packet(sample(),16384)
+                self.data=pcap_header()+packet(bytes(16384),0)+packet(login(),16384)
                 self.thread=threading.Thread(target=lambda: self.writer.write(self.data))
                 self.thread.start()
             def poll(self):return None
@@ -249,7 +322,7 @@ class CompanionTests(unittest.TestCase):
                 mock.patch.object(subprocess,'Popen',side_effect=fake):
             result=unix['read_flow']('dumpcap',flow,lambda:True,time.monotonic()+10,
                                      messages.append,threading.Event(),reader['read_parts'])
-            self.assertEqual(app['build'](result),app['build'](parse(sample())))
+            self.assertEqual(app['build'](result),app['build'](parse(login())))
             self.assertEqual(len(args),1)
             self.assertEqual(args[0][-2:],['-w','-'])
             cancel=threading.Event()

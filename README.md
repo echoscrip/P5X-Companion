@@ -48,9 +48,13 @@ Open a rotation, select one character or a party, and optionally preset sets or 
 
 ### roster and equipped weapons
 
-Open **Revelation Cards → Roster** in the simulator. Check the character list, fill missing Awareness or reuse your saved ranks, then preview changes to **My Roster** or to the current party. These are separate actions. Nothing is equipped in the game.
+A live export now reads Awareness (A0–A6) from a separate character list when available. You **do not** need to open each character. The result shows how many Awareness and equipped 5★ ranks were found.
 
-Inventory v2 can carry per-character `owned`, `awareness`, `weaponStars` and `weaponRefine` values. The reader recognizes equipped 4★ and 5★ templates; only a 5★ can supply R0–R6 in the simulator. Older inventories may lack the refine. A partial login can omit characters or weapons, and a weapon link alone does not prove ownership. Awareness is preserved when supplied, never estimated from cards or weapons.
+Open **Revelation Cards → Roster** in [P5X-Simulator](https://p5x-simulator.com/?cards=1). **Preview roster** reviews changes to My Roster. **Preview party** reviews just the members in your current rotation. Neither happens automatically. Use **Save roster** to keep a reusable copy.
+
+- **A0 and R0 are real ranks.** A blank means unknown. Only an equipped 5★ supplies an R rank in the simulator. A 4★ stays separate.
+- If the character list is missing or ambiguous, you can still use the cards and equipped weapon ranks. Use saved ranks or fill any blanks in the simulator. An equipment link alone does not establish ownership.
+- Older files still open. Re-exporting an old inventory cannot recover a list it never saved. Inventory v2 uses the optional `owned`, `awareness`, `weaponStars` and `weaponRefine` fields. No final character stats are inferred.
 
 ### cli usage
 
