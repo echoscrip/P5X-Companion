@@ -1,0 +1,607 @@
+{
+  "version": 1,
+  "characters": {
+    "1011": {
+      "name": "Skull",
+      "characterId": "skull",
+      "alias": "Skull"
+    },
+    "1021": {
+      "name": "Mona",
+      "characterId": "mona",
+      "alias": "Mona"
+    },
+    "1031": {
+      "name": "Closer",
+      "characterId": null,
+      "alias": "Closer"
+    },
+    "1032": {
+      "name": "Tropical Closer",
+      "characterId": "tropical_closer",
+      "alias": "Closer"
+    },
+    "1033": {
+      "name": "Shieldmaiden Motoha",
+      "characterId": "radiance_closer",
+      "alias": "Closer"
+    },
+    "1041": {
+      "name": "Cattle",
+      "characterId": null,
+      "alias": "Cattle"
+    },
+    "1051": {
+      "name": "Wind",
+      "characterId": "wind",
+      "alias": "Wind"
+    },
+    "1052": {
+      "name": "Tempest Wind",
+      "characterId": "tempest_wind",
+      "alias": "Wind"
+    },
+    "1061": {
+      "name": "Soy",
+      "characterId": "soy",
+      "alias": "Soy"
+    },
+    "1062": {
+      "name": "Gunslinger Shun",
+      "characterId": "pioneer_soy",
+      "alias": "Soy"
+    },
+    "1071": {
+      "name": "Leon",
+      "characterId": "leon",
+      "alias": "Leon"
+    },
+    "1081": {
+      "name": "Okyann",
+      "characterId": null,
+      "alias": "Okyann"
+    },
+    "1091": {
+      "name": "Rin",
+      "characterId": "rin",
+      "alias": "Rin"
+    },
+    "1092": {
+      "name": "Firecracker Rin",
+      "characterId": "firecracker_rin",
+      "alias": "Rin"
+    },
+    "1101": {
+      "name": "Moko",
+      "characterId": null,
+      "alias": "Moko"
+    },
+    "1102": {
+      "name": "Seaside Moko",
+      "characterId": "seaside_moko",
+      "alias": "Moko"
+    },
+    "1111": {
+      "name": "Yui",
+      "characterId": "yui",
+      "alias": "Bui"
+    },
+    "1112": {
+      "name": "Cosmic Yui",
+      "characterId": "cosmic_yui",
+      "alias": "Bui"
+    },
+    "1121": {
+      "name": "Key",
+      "characterId": null,
+      "alias": "Key"
+    },
+    "1131": {
+      "name": "Yuki",
+      "characterId": null,
+      "alias": "Yuki"
+    },
+    "1141": {
+      "name": "Fleuret",
+      "characterId": "fleuret",
+      "alias": "Fleuret"
+    },
+    "1151": {
+      "name": "Crow",
+      "characterId": "crow",
+      "alias": "Crow"
+    },
+    "1161": {
+      "name": "Fox",
+      "characterId": "fox",
+      "alias": "Fox"
+    },
+    "1171": {
+      "name": "Oracle",
+      "characterId": "oracle",
+      "alias": "Oracle"
+    },
+    "1181": {
+      "name": "Sepia",
+      "characterId": null,
+      "alias": "Sepia"
+    },
+    "1191": {
+      "name": "Panther",
+      "characterId": "panther",
+      "alias": "Panther"
+    },
+    "1201": {
+      "name": "Queen",
+      "characterId": "queen",
+      "alias": "Queen"
+    },
+    "1211": {
+      "name": "Frost Mont",
+      "characterId": "frost_mont",
+      "alias": "Mont"
+    },
+    "1212": {
+      "name": "Gale Mont",
+      "characterId": "gale_mont",
+      "alias": "Mont"
+    },
+    "1221": {
+      "name": "Luce",
+      "characterId": "luce",
+      "alias": "Luce"
+    },
+    "1222": {
+      "name": "Tenebre Shoki",
+      "characterId": "notte_luce",
+      "alias": "Luce"
+    },
+    "1231": {
+      "name": "Marian",
+      "characterId": "marian",
+      "alias": "Marian"
+    },
+    "1232": {
+      "name": "Beachflower Marian",
+      "characterId": "beachflower_marian",
+      "alias": "Marian"
+    },
+    "1241": {
+      "name": "Anri",
+      "characterId": "anri",
+      "alias": "Anri"
+    },
+    "1251": {
+      "name": "Noir",
+      "characterId": "noir",
+      "alias": "Noir"
+    },
+    "1261": {
+      "name": "Joker",
+      "characterId": "joker",
+      "alias": "Joker"
+    },
+    "1271": {
+      "name": "Puppet",
+      "characterId": null,
+      "alias": "Puppet"
+    },
+    "1272": {
+      "name": "Wavecatcher Puppet",
+      "characterId": "wavecatcher_puppet",
+      "alias": "Puppet"
+    },
+    "1281": {
+      "name": "Riddle",
+      "characterId": "riddle",
+      "alias": "Riddle"
+    },
+    "1291": {
+      "name": "Messa",
+      "characterId": "messa",
+      "alias": "Messa"
+    },
+    "1301": {
+      "name": "Vino",
+      "characterId": "vino",
+      "alias": "Vino"
+    },
+    "1311": {
+      "name": "Phoebe",
+      "characterId": "phoebe",
+      "alias": "Phoebe"
+    },
+    "1321": {
+      "name": "Chord",
+      "characterId": "chord",
+      "alias": "Chord"
+    },
+    "1331": {
+      "name": "Cherish",
+      "characterId": "cherish",
+      "alias": "Cherish"
+    },
+    "1341": {
+      "name": "Howler",
+      "characterId": "howler",
+      "alias": "Howler"
+    },
+    "1351": {
+      "name": "Violet",
+      "characterId": "violet",
+      "alias": "Violet"
+    },
+    "1361": {
+      "name": "Turbo",
+      "characterId": "turbo",
+      "alias": "Turbo"
+    },
+    "1371": {
+      "name": "Matoi",
+      "characterId": "matoi",
+      "alias": "Matoi"
+    },
+    "1381": {
+      "name": "Ange",
+      "characterId": "ange",
+      "alias": "Ange"
+    },
+    "1391": {
+      "name": "Makoto",
+      "characterId": "makoto",
+      "alias": "Makoto"
+    },
+    "1401": {
+      "name": "Yukari",
+      "characterId": "yukari",
+      "alias": "Yukari"
+    },
+    "1411": {
+      "name": "Akihiko",
+      "characterId": "akihiko",
+      "alias": "Sanada"
+    },
+    "1421": {
+      "name": "Berry",
+      "characterId": "berry",
+      "alias": "Berry"
+    },
+    "1431": {
+      "name": "Blitz",
+      "characterId": "blitz",
+      "alias": "Blitz"
+    },
+    "1441": {
+      "name": "Kirijo",
+      "characterId": "kirijo",
+      "alias": "Mitsuru"
+    },
+    "1451": {
+      "name": "Fuuka",
+      "characterId": "fuuka",
+      "alias": "Fuuka"
+    },
+    "1461": {
+      "name": "Twins",
+      "characterId": "twins",
+      "alias": "J&C"
+    },
+    "1471": {
+      "name": "Junpei",
+      "characterId": "junpei",
+      "alias": "Junpei"
+    },
+    "1491": {
+      "name": "Koromaru",
+      "characterId": "koromaru",
+      "alias": "Koromaru"
+    },
+    "1511": {
+      "name": "Miku",
+      "characterId": "miku",
+      "alias": "Miku"
+    },
+    "1521": {
+      "name": "Kotone",
+      "characterId": "kotone",
+      "alias": "Kotone"
+    },
+    "1531": {
+      "name": "Elizabeth",
+      "characterId": null,
+      "alias": "Elizabeth"
+    }
+  },
+  "sets": {
+    "2201": {
+      "name": "Futility",
+      "match": "catalog"
+    },
+    "2202": {
+      "name": "Love",
+      "match": "catalog"
+    },
+    "2203": {
+      "name": "Oppression",
+      "match": "catalog"
+    },
+    "2204": {
+      "name": "Courage",
+      "match": "catalog"
+    },
+    "2205": {
+      "name": "Labor",
+      "match": "catalog"
+    },
+    "2206": {
+      "name": "Control",
+      "match": "catalog"
+    },
+    "2207": {
+      "name": "Sorrow",
+      "match": "catalog"
+    },
+    "2208": {
+      "name": "Strife",
+      "match": "catalog"
+    },
+    "2209": {
+      "name": "Renewal",
+      "match": "catalog"
+    },
+    "2210": {
+      "name": "Virtue",
+      "match": "catalog"
+    },
+    "2211": {
+      "name": "Reconciliation",
+      "match": "catalog"
+    },
+    "2212": {
+      "name": "Peace",
+      "match": "catalog"
+    },
+    "2213": {
+      "name": "Disappointment",
+      "match": "catalog"
+    },
+    "2214": {
+      "name": "Opulence",
+      "match": "catalog"
+    },
+    "2215": {
+      "name": "Prosperity",
+      "match": "catalog"
+    },
+    "2216": {
+      "name": "Power",
+      "match": "catalog"
+    },
+    "2217": {
+      "name": "Change",
+      "match": "catalog"
+    },
+    "2218": {
+      "name": "Worry",
+      "match": "catalog"
+    },
+    "2219": {
+      "name": "Victory",
+      "match": "catalog"
+    },
+    "2220": {
+      "name": "Truth",
+      "match": "catalog"
+    },
+    "2221": {
+      "name": "Defeat",
+      "match": "catalog"
+    },
+    "2222": {
+      "name": "Pleasure",
+      "match": "catalog"
+    },
+    "2223": {
+      "name": "Triumph",
+      "match": "catalog"
+    },
+    "2224": {
+      "name": "Hindrance",
+      "match": "catalog"
+    },
+    "2226": {
+      "name": "Prudence",
+      "match": "candidate"
+    },
+    "2228": {
+      "name": "Ruin",
+      "match": "candidate"
+    },
+    "2229": {
+      "name": "Gain",
+      "match": "candidate"
+    },
+    "2232": {
+      "name": "Debauch",
+      "match": "candidate"
+    },
+    "2233": {
+      "name": "Tenacity",
+      "match": "catalog",
+      "global_alias": "Strength (Dec 2026 set; confirm localization)"
+    },
+    "2234": {
+      "name": "Satiety",
+      "match": "candidate"
+    },
+    "2301": {
+      "name": "Creation",
+      "match": "catalog"
+    },
+    "2302": {
+      "name": "Awareness",
+      "match": "catalog"
+    },
+    "2303": {
+      "name": "Departure",
+      "match": "catalog"
+    },
+    "2304": {
+      "name": "Growth",
+      "match": "catalog"
+    },
+    "2305": {
+      "name": "Wisdom",
+      "match": "catalog"
+    },
+    "2306": {
+      "name": "Meditation",
+      "match": "catalog"
+    },
+    "2307": {
+      "name": "Faith",
+      "match": "catalog"
+    },
+    "2308": {
+      "name": "Trust",
+      "match": "catalog"
+    },
+    "2309": {
+      "name": "Hope",
+      "match": "catalog"
+    },
+    "2310": {
+      "name": "Harmony",
+      "match": "catalog"
+    },
+    "2311": {
+      "name": "Resolve",
+      "match": "catalog"
+    },
+    "2312": {
+      "name": "Perseverance",
+      "match": "candidate"
+    },
+    "2313": {
+      "name": "Acceptance",
+      "match": "catalog"
+    },
+    "2314": {
+      "name": "Freedom",
+      "match": "catalog"
+    },
+    "2315": {
+      "name": "Integrity",
+      "match": "catalog"
+    },
+    "2316": {
+      "name": "Self",
+      "match": "catalog"
+    },
+    "2317": {
+      "name": "Acuity",
+      "match": "candidate"
+    },
+    "2318": {
+      "name": "Purity",
+      "match": "candidate"
+    },
+    "2319": {
+      "name": "Nativity",
+      "match": "catalog"
+    }
+  },
+  "activePairs": {
+    "Nativity": [
+      "Power",
+      "Strife",
+      "Disappointment"
+    ],
+    "Creation": [
+      "Reconciliation",
+      "Worry",
+      "Tenacity"
+    ],
+    "Integrity": [
+      "Labor",
+      "Pleasure",
+      "Ruin"
+    ],
+    "Resolve": [
+      "Virtue",
+      "Labor",
+      "Prudence"
+    ],
+    "Awareness": [
+      "Control",
+      "Hindrance",
+      "Truth"
+    ],
+    "Departure": [
+      "Control",
+      "Prosperity",
+      "Hindrance"
+    ],
+    "Growth": [
+      "Opulence",
+      "Renewal",
+      "Power"
+    ],
+    "Wisdom": [
+      "Oppression",
+      "Virtue",
+      "Pleasure"
+    ],
+    "Meditation": [
+      "Opulence",
+      "Courage",
+      "Love"
+    ],
+    "Faith": [
+      "Love",
+      "Peace",
+      "Futility"
+    ],
+    "Trust": [
+      "Prosperity",
+      "Power",
+      "Renewal"
+    ],
+    "Harmony": [
+      "Truth",
+      "Power",
+      "Victory"
+    ],
+    "Acceptance": [
+      "Peace",
+      "Strife",
+      "Love"
+    ],
+    "Acuity": [
+      "Satiety",
+      "Hindrance",
+      "Wealth"
+    ],
+    "Freedom": [
+      "Defeat",
+      "Triumph",
+      "Disappointment"
+    ],
+    "Hope": [
+      "Labor",
+      "Ruin",
+      "Change"
+    ],
+    "Perseverance": [
+      "Gain",
+      "Change",
+      "Sorrow",
+      "Happiness"
+    ],
+    "Purity": [
+      "Change",
+      "Debauch",
+      "Wealth"
+    ]
+  }
+}

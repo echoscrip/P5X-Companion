@@ -1,0 +1,21 @@
+name: Companion checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    name: Offline checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check parser, transports and export
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} -I -S -B test_companion.py
+      - name: Build and check both download allowlists
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} -I -S -B package.py

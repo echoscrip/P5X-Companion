@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.pcap*
+*.etl
+*.dpapi
+*.csv
+*.json
+!/inventory.schema.json
+!/catalog.json
+Inventory.html
+Exports/
+Companion latest/
+dist/
+*.zip
+*.log
+.DS_Store

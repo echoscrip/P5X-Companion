@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Revelation Cards · P5X inventory</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#201f23;--line:#dbd9d5;--muted:#66636c;--accent:#b21e39;--paper:#f7f6f2;--white:#fff}
+body{margin:0;color:var(--ink);font:14px/1.4 "Segoe UI",sans-serif;background:var(--paper)}
+header{color:white;background:#201f23}
+.wrap{max-width:1410px;width:94%;margin:auto}
+.top,.tools,.hrow,.controls,.page,.left,.stats,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top,.hrow,.page{justify-content:space-between}
+.top{min-height:53px;font-size:12px;letter-spacing:1.5px;font-weight:650}
+.mark{background:#c82042;color:white;padding:5px 10px;transform:skew(-10deg);font-weight:900}
+.mark span{display:block;transform:skew(10deg);font-style:italic}
+.source{color:#e0dde1;display:flex;align-items:center;gap:8px;letter-spacing:.3px;font-weight:400}
+.dot{width:7px;height:7px;background:#97d0ab;border-radius:50%}
+.hrow{padding:24px 0 20px}h1{font-size:clamp(30px,3.1vw,47px);letter-spacing:-1.7px;margin:0 0 2px;font-weight:800;line-height:1.15}
+.small,small,.notice{color:var(--muted);font-size:13px}.stats{gap:26px}
+.stat{display:flex;align-items:baseline;gap:7px} .stat b{font-size:24px;letter-spacing:-.8px;font-variant-numeric:tabular-nums} .stat span{font-size:13px}
+button,input,select{font:inherit;color:inherit;background:white;min-height:36px;border:1px solid #ccc9c7;border-radius:6px;padding:6px 12px}
+button,select{cursor:pointer}
+button:hover:not(:disabled),select:hover{border-color:var(--accent);color:var(--accent)}
+button:disabled{color:#858384;background:#edecea;cursor:default}
+:focus-visible{outline:3px solid #c03f5e;outline-offset:2px}
+nav{gap:24px;flex-wrap:nowrap;border-bottom:1px solid var(--line)}
+nav button{padding:9px 0 12px;background:none;border:none;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);font-weight:600}
+nav button[aria-pressed=true]{border-color:var(--accent);color:var(--ink)}
+#filters{margin:20px 0 4px}
+.tools{gap:10px} label{font-size:12px;font-weight:600;color:#504c52}
+label>*{display:block;font-size:14px;font-weight:400;margin-top:5px;color:var(--ink);width:100%}
+.tools>*{min-width:120px;flex:1 1 135px}
+.tools>.search{flex:2 1 225px}
+.tools>button{min-width:68px;flex:0 1 auto;align-self:end;}
+.page{padding:13px 0;min-height:63px}
+.page button{font-weight:500;font-size:13px;min-height:31px;padding:4px 12px}
+.holder{background:white;border:1px solid var(--line);border-radius:9px;overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:11px 14px;border-bottom:1px solid #e9e7e4}tr:last-child td{border-bottom:0}
+th{background:#eeede9;font-size:11px;text-transform:uppercase;color:#5c5860;letter-spacing:.8px}
+tr:hover td{background:#fcfbf7}td{font-size:13px;height:48px}td strong{font-weight:630}
+.sc{font-size:12px;color:#716d74;font-family:Consolas,monospace}
+.attr{display:inline-flex;gap:5px;align-items:baseline;padding:3px 0;white-space:nowrap} .attr b{font-weight:600} .attr span{color:#64626b}
+.attr+.attr{margin-left:15px}
+.high{color:var(--accent);font-weight:700}
+.link{border:0;border-radius:3px;padding:1px 3px;background:none;min-height:25px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#b8b6b7;font-weight:600}
+.tag{display:inline-block;font-size:11px;padding:3px 7px;background:#ecebe8;color:#534f55;border-radius:4px;font-weight:650}
+.empty{text-align:center;padding:40px}
+.notes{max-width:860px;line-height:1.6;font-size:15px;margin:24px 0 34px}h2{font-size:21px;letter-spacing:-.4px;margin:16px 0 4px}.notes p{margin:4px 0 14px}
+footer{border-top:1px solid var(--line);padding:17px 0 28px;margin-top:9px}
+[hidden]{display:none!important}
+@media(max-width:850px){.wrap{width:93%}.stats{gap:15px}.stat b{font-size:19px}.hrow{padding:16px 0}nav{gap:15px}nav button{font-size:13px}.top{padding:10px 0}.source{font-size:11px}.attr+.attr{margin-left:10px}th,td{padding:9px 10px}}
+.choose{color:#fff;cursor:pointer;border-bottom:1px solid #b7b2b9;padding:3px}
+.choose:hover{color:#ffc9d1}.attr+.attr{margin-left:10px}.attr{font-size:12px}
+th,td{padding:9px 10px}.brandnote{white-space:normal;min-width:110px;line-height:1.3}
+#state{display:inline-block;padding-top:5px} .totals{max-height:65vh;overflow:auto}.totals th{position:sticky;top:0}
+</style></head><body>
+<header><div class="top wrap"><div class="left"><div class="mark"><span>P5X</span></div> INVENTORY</div>
+<div class="source"><span class="dot"></span> Offline only &nbsp; / &nbsp; <label class="choose">Open Inventory.json<input id="file" type="file" accept=".json,application/json" hidden></label></div></div></header>
+<main class="wrap">
+<section class="hrow"><div><h1>Revelation Cards</h1><div class="small"><span id="state">Choose a portable inventory JSON. It stays in this browser.</span></div></div>
+<div class="stats"><div class="stat"><b id="allCount"></b><span>cards</span></div><div class="stat"><b id="maxCount"></b><span>at Lv. 25</span></div><div class="stat"><b id="equipCount"></b><span>equipped</span></div><div class="stat"><b id="wearCount"></b><span>wearer codes</span></div></div></section>
+<div id="activeArea" hidden><nav aria-label="Inventory views"><button id="cardsTab" aria-pressed="true">All cards</button><button id="ownersTab" aria-pressed="false">By character</button><button id="detailsTab" aria-pressed="false">Card bonuses</button></nav>
+<section id="filters"><div class="tools">
+<label class="search">Search<input id="q" type="search" placeholder="Character, set, code or stat" autocomplete="off"></label>
+<label>Slot<select id="slot"><option value="">All slots</option></select></label>
+<label>Level<select id="level"><option value="">All levels</option></select></label>
+<label>Main stat<select id="main"><option value="">All main stats</option></select></label>
+<label>Substat<select id="sub"><option value="">All substats</option></select></label>
+<label>Equipment<select id="assigned"><option value="">All cards</option><option value="yes">Equipped</option><option value="no">Unequipped</option></select></label>
+<label>Order<select id="order"><option value="high">Level ↓</option><option value="low">Level ↑</option><option value="set">Set code</option><option value="character">Wearer code</option><option value="sub" id="subsort" disabled>Substat ↓</option></select></label>
+<button id="reset">Clear</button></div></section>
+<div class="page" id="toolbar"><div id="total" aria-live="polite"></div>
+<div class="controls"><button id="prev">Previous</button><span class="small" id="position"></span><button id="next">Next</button></div></div>
+<div id="holder" class="holder"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<div id="bottom" class="page"><div class="small" id="hint"></div><button id="top">Back to top ↑</button></div>
+<section class="notes" id="notes" hidden style="max-width:100%">
+<h2>Equipment references and card bonuses</h2>
+<p>These values sum the individual lines on equipped cards. They exclude set bonuses, weapons and the character's base stats. Blank cells mean no matching line, <b>not</b> a zero character stat. Select a name to view that character's cards.</p>
+<div class="holder totals"><table><thead id="bonushead"></thead><tbody id="bonuses"></tbody></table></div>
+</section>
+</div>
+<footer class="notice">? marks a candidate set name. A wearer code is evidence of equipment, not a complete roster. No data is sent to a server. To refresh, open another Inventory.json.</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const initial=/*SNAPSHOT*/null;
+const labels={"242":["HP",false],"243":["HP %",true],"262":["ATK",false],"263":["ATK %",true],"272":["DEF",false],"273":["DEF %",true],"281":["Crit Rate",true],"291":["Crit Mult.",true],"301":["Ailment Acc.",true],"341":["Speed",false],"361":["SP recovery",true],"371":["Pierce Rate",true],"411":["Damage Mult.",true],"671":["Healing Effect",true]};
+const slots=['Space','Sun','Moon','Star','Sky'];
+const safe=(x,fallback='Unknown')=>typeof x==='string'&&/^[a-zA-Z0-9 .&'_-]{1,70}$/.test(x)?x.replace(/&/g,'&amp;'):fallback;
+const num=x=>Number.isFinite(x)?x:'';
+let cards=[],index=new Map(),ownerMap=new Map(),names=new Map();
+const bonusKeys=[["hpFlat","HP",false],["hpPercent","HP %",true],["attackFlat","ATK",false],["attackPercent","ATK %",true],["defenseFlat","DEF",false],["defensePercent","DEF %",true],["critRate","Crit Rate",true],["critMult","Crit Mult.",true],["ailmentAccuracy","Ailment Acc.",true],["speed","Speed",false],["spRecovery","SP recovery",true],["pierceRate","Pierce Rate",true],["damageMult","Damage Mult.",true],["healingEffect","Healing Effect",true]];
+function load(doc){
+ if(doc?.format!=='p5x-inventory'||doc.version!==2||!Array.isArray(doc.cards)||!doc.cards.length||doc.cards.length>15000||!Array.isArray(doc.characters)||doc.characters.length>1000)throw Error('Choose a v2 Inventory.json from P5X Companion.');
+ const mapped=new Map();
+ const newcards=doc.cards.map(row=>{
+   let stat=s=>{
+     if(!Number.isInteger(s.stat_code)||!labels[s.stat_code]||!Number.isFinite(s.value))throw Error('Unknown or invalid stat.');
+     return [s.stat_code,s.value,...(Number.isInteger(s.upgrade_count_inferred)?[s.upgrade_count_inferred]:[])];
+   };
+   const wearer=row.equipped_character_code??0;
+   if(!Number.isInteger(wearer)||!slots.includes(row.slot)||!Number.isInteger(row.level)||!Number.isInteger(row.template_code)||row.main_stats.length>2||row.substats.length>4)throw Error('Invalid card.');
+   return [row.template_code,slots.indexOf(row.slot),row.level,wearer,row.main_stats.map(stat),row.substats.map(stat),safe(row.set_name,'Set '+Math.floor(row.template_code/100))+(row.set_match==='candidate'?' ?':''),safe(row.wearer_name,'#'+wearer)]
+ });
+ const people=doc.characters.map(r=>{
+   if(!Number.isInteger(r.code)||!r.cardBonuses)throw Error('Invalid character.');
+   return [r.code,safe(r.name,'#'+r.code),bonusKeys.map(([k])=>num(r.cardBonuses[k]))];
+ });
+ for(const r of newcards)if(r[3]){
+    if(!mapped.has(r[3]))mapped.set(r[3],Array(5).fill(null));
+    if(mapped.get(r[3])[r[1]])throw Error('Duplicate slot.');
+    mapped.get(r[3])[r[1]]=r;
+ }
+ cards=newcards; ownerMap=mapped; names=new Map(people.map(x=>x.slice(0,2)));
+ index=new Map(cards.map(r=>[r,[r[0],Math.floor(r[0]/100),slots[r[1]],r[3]||'',...r[4].map(z=>labels[z[0]][0]),...r[5].map(z=>labels[z[0]][0]),r[6],r[3]?r[7]:''].join(' ').toLowerCase()]));
+ for(const k of ['slot','level','main','sub'])$(k).options.length=1;
+ $('allCount').textContent=number(cards.length);
+ $('maxCount').textContent=number(cards.filter(r=>r[2]===25).length);
+ $('equipCount').textContent=number(cards.filter(r=>r[3]).length);
+ $('wearCount').textContent=number(ownerMap.size);
+ for(const [id,s] of slots.entries())$('slot').add(new Option(s,id));
+ for(const level of [...new Set(cards.map(r=>r[2]))].sort((a,b)=>b-a))$('level').add(new Option('Lv. '+level,level));
+ for(const [ctl,i] of [['main',4],['sub',5]]){
+    const stats=[...new Set(cards.flatMap(r=>r[i].map(z=>z[0])))];
+    for(const n of stats.sort((a,b)=>labels[a][0].localeCompare(labels[b][0])))$(ctl).add(new Option(labels[n][0],n));
+ }
+ $('bonushead').innerHTML='<tr><th>Character</th><th>Cards</th>'+bonusKeys.map(x=>'<th>'+x[1]+'</th>').join('')+'</tr>';
+ $('bonuses').innerHTML=people.map(([code,name,stats])=>'<tr><td>'+(mapped.has(code)?linked(code):name+' · other gear only')+'</td><td>'+(mapped.get(code)||[]).filter(Boolean).length+'</td>'+stats.map((x,i)=>'<td>'+(x===''?'—':x+(bonusKeys[i][2]?'%':''))+'</td>').join('')+'</tr>').join('');
+ $('state').textContent=people.length+' equipment references  ·  '+(people.length-ownerMap.size)+' without cards  ·  No live connection';
+ $('activeArea').hidden=false;clearForm();view('cards');
+}
+const number=n=>n.toLocaleString('en-US');
+let results=[],page=0,mode='cards',pageSize=24,focusOwner=0;
+function label(s){
+ const [name,pct]=labels[s[0]];
+ return '<span class="attr" title="Stat code '+s[0]+(s.length>2?' · '+s[2]+' inferred upgrades':'')+'"><span>'+name.replace(' %','')+'</span><b>'+s[1]+(pct?'%':'')+'</b></span>';
+}
+function linked(owner){
+ return '<button class="link" title="Show cards for this character" data-owner="'+owner+'">'+(names.get(owner)||'#'+owner)+'</button>';
+}
+function cardRow(r){
+ return '<tr><td><strong>'+slots[r[1]]+'</strong></td><td class="brandnote"><strong>'+r[6]+'</strong><br><span class="sc">'+r[0]+'</span></td><td class="'+(r[2]===25?'high':'')+'">'+r[2]+'</td><td>'+r[4].map(label).join('')+'</td><td>'+r[5].map(label).join('')+'</td><td>'+(r[3]?linked(r[3]):'<span class="sc">—</span>')+'</td></tr>';
+}
+function wearerRow(pair){
+ const [owner,gear]=pair;
+ return '<tr><td>'+linked(owner)+'</td><td><span class="tag">'+gear.filter(Boolean).length+' / 5</span></td>'+gear.map(r=>'<td>'+(r?'<strong>'+r[6]+'</strong><br><span class="sc">'+r[0]+' · Lv. '+r[2]+'</span>':'—')+'</td>').join('')+'</tr>';
+}
+function render(){
+ const first=page*pageSize, last=Math.min(results.length,first+pageSize), isCards=mode==='cards';
+ const heads=isCards?['Slot','Set / Template','Level','Main stats','Substats','Wearer']:['Wearer','Cards',...slots];
+ $('head').innerHTML='<tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr>';
+ $('rows').innerHTML=results.length?results.slice(first,last).map(isCards?cardRow:wearerRow).join(''):'<tr><td colspan="'+heads.length+'" class="empty">No matching cards. Try clearing a filter.</td></tr>';
+ $('total').textContent=(results.length?number(first+1)+'–'+number(last)+' of ':'')+number(results.length)+(isCards?' cards':' character codes')+(focusOwner?' · '+(names.get(focusOwner)||'')+' #'+focusOwner:'');
+ $('position').textContent='Page '+(page+1)+' of '+Math.max(1,Math.ceil(results.length/pageSize));
+ $('prev').disabled=!page;$('next').disabled=last>=results.length;
+ $('hint').textContent=isCards?'Select a character to see their cards. Hover over a stat to see its code.':'Each cell shows template and level. Select a character for their stats.';
+}
+function filter(){
+ page=0;
+ if(mode==='details')return;
+ if(mode==='owners'){results=[...ownerMap].sort((a,b)=>a[0]-b[0]);render();return}
+ const [slot,level,main,sub,equip]=['slot','level','main','sub','assigned'].map(k=>$(k).value);
+ const words=$('q').value.trim().toLowerCase().split(/\s+/);
+ $('subsort').disabled=!sub;
+ if(!sub&&$('order').value==='sub')$('order').value='high';
+ const has=(row,v)=>!v||row.some(s=>s[0]===+v);
+ results=cards.filter(r=>(!focusOwner||focusOwner===r[3])&&(!slot||r[1]===+slot)&&(!level||r[2]===+level)&&(!equip||(equip==='yes')===!!r[3])&&has(r[4],main)&&has(r[5],sub)&&words.every(w=>index.get(r).includes(w)));
+ const value=r=>r[5].find(x=>x[0]===+sub)[1];
+ const sorts={high:(a,b)=>b[2]-a[2],low:(a,b)=>a[2]-b[2],set:(a,b)=>a[0]-b[0]||b[2]-a[2],character:(a,b)=>(a[3]||99999)-(b[3]||99999)||a[1]-b[1],sub:(a,b)=>value(b)-value(a)};
+ results.sort(sorts[$('order').value]);render();
+}
+function clearForm(){
+ for(const k of ['q','slot','level','main','sub','assigned'])$(k).value='';
+ focusOwner=0;$('order').value='high';
+}
+function view(which){
+ mode=which;
+ $('filters').hidden=which!=='cards';
+ $('notes').hidden=which!=='details';
+ for(const id of ['toolbar','holder','bottom'])$(id).hidden=which==='details';
+ for(const key of ['cards','owners','details'])$(key+'Tab').setAttribute('aria-pressed',String(which===key));
+ filter();
+}
+for(const tab of ['cards','owners','details'])$(tab+'Tab').onclick=()=>{clearForm();view(tab)};
+$('q').oninput=()=>{focusOwner=0;filter()};
+for(const id of ['slot','level','main','assigned','order'])$(id).onchange=filter;
+$('sub').onchange=()=>{$('order').value=$('sub').value?'sub':'high';filter()};
+$('reset').onclick=()=>{clearForm();filter()};
+$('rows').onclick=e=>{
+ const el=e.target.closest('button[data-owner]');if(!el)return;
+ clearForm();focusOwner=+el.dataset.owner;view('cards');window.scrollTo(0,0);
+};
+
+$('next').onclick=()=>{if((page+1)*pageSize<results.length){page++;render()}};
+$('prev').onclick=()=>{if(page){page--;render()}};
+$('top').onclick=()=>window.scrollTo(0,0);
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+   if(f.size>24000000)throw Error('File too large.');
+   load(JSON.parse(await f.text()));
+ }catch(err){$('state').textContent='Could not open file. Choose a valid v2 Inventory.json.'}
+ e.target.value='';
+};
+if(initial)load(initial);
+</script></body></html>

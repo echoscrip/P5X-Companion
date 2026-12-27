@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; connect-src 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P5X Companion · Offline inventory</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#15151a;color:#f6f3ef;--red:#ff6b72;--dim:#b5b4bf;--rule:#383842}
+*{box-sizing:border-box}
+main{margin:7vh auto 3rem;max-width:75rem;padding:0 4vw}
+header{display:flex;align-items:center;gap:1rem;font-size:.83rem;font-weight:700;letter-spacing:.12em}
+header span{background:var(--red);color:#161118;padding:.1rem .55rem;transform:skew(-9deg)}
+h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.04em;line-height:1.05;margin:2rem 0 .75rem}
+p{max-width:65ch;margin:.5rem 0 1rem;color:var(--dim)}
+input,select,button{font:inherit;background:#26262e;color:inherit;padding:.57rem .85rem;border:1px solid #565661;border-radius:.45rem;max-width:100%}
+button,select,input::file-selector-button{cursor:pointer}
+button:not(:disabled):hover,input::file-selector-button:hover{border-color:var(--red);background:#3b272e}
+button:disabled{opacity:.5}
+input::file-selector-button{font:inherit;color:white;background:#ad2535;border:none;border-radius:.35rem;padding:.55rem .85rem;margin-right:1rem}
+:focus-visible{outline:3px solid #ff9a9f;outline-offset:3px}
+#file{padding:.5rem;width:min(100%,31rem)}
+#status{color:var(--red);font-weight:600}
+.bar{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center;margin:1rem 0}
+.bar input{flex:2 1 17rem}
+#view{border-top:1px solid var(--rule);margin-top:1.75rem}
+.table{overflow:auto;max-height:62vh;border-bottom:1px solid var(--rule)}
+table{border-spacing:0;width:100%;font-size:.91rem}
+td,th{border-top:1px solid var(--rule);padding:.6rem;text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#22222b;color:var(--dim)}
+td:last-child{min-width:18em}
+td:first-child{min-width:9em}
+#page{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+<header><span>P5X</span> COMPANION / OFFLINE</header>
+<h1>Revelation Cards</h1>
+<p>Open a saved inventory or local card snapshot (JSON). Inspect individual cards and export the full list to the simulator. Nothing leaves this browser.</p>
+<input type="file" id="file" accept=".json,application/json" aria-label="Choose inventory or snapshot">
+<p id="status" role="status">No installation, live capture or game login. Windows-protected samples must first be exported to JSON on the original PC.</p>
+<section id="view" hidden>
+<div class="bar">
+<button id="inventory">Save Inventory.json</button>
+<button id="csv">Save Cards.csv</button>
+<button id="sets">Save Simulator-sets.json</button>
+</div>
+<p id="tips"></p>
+<p>Use <b>Cards → Open inventory</b> in P5X Simulator. Set names marked “?” need review there. Equipment links aren't proof of a complete roster or final character stats.</p>
+<div class="bar">
+<input type="search" id="query" placeholder="Set, stat, wearer or code" aria-label="Search cards">
+<select id="slot" aria-label="Slot"><option value="">All slots</option><option>Space</option><option>Sun</option><option>Moon</option><option>Star</option><option>Sky</option></select>
+<select id="wear" aria-label="Equipment"><option value="">All cards</option><option value="on">Equipped</option><option value="off">Unequipped</option></select>
+<select id="order" aria-label="Sort"><option value="level">Highest level</option><option value="set">Set name</option><option value="wearer">Wearer</option></select>
+</div>
+<div class="bar"><button id="prev">Previous</button><span id="page" aria-live="polite"></span><button id="next">Next</button></div>
+<div class="table" tabindex="0" role="region" aria-label="Card details">
+<table><thead><tr><th>Set</th><th>Slot</th><th>Lv.</th><th>Worn by</th><th>Main</th><th>Substats</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+</section>
+</main>
+<script>
+'use strict';
+const catalog = /*CATALOG*/null;
+const slots = ['Space','Sun','Moon','Star','Sky'];
+const validMain = [[262,272],[242],[243,263,273,411,671],[243,263,273,281,291,301],[243,263,273,341,361]];
+const labels = {242:'HP',243:'HP %',262:'ATK',263:'ATK %',272:'DEF',273:'DEF %',281:'Crit Rate',
+  291:'Crit Mult.',301:'Ailment Accuracy',341:'Speed',361:'SP Recovery',371:'Pierce Rate',411:'Damage Mult.',671:'Healing Effect'};
+const $ = id => document.getElementById(id);
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+function stat(line, sub) {
+  const code = line.stat_code, raw = line.raw_f32;
+  const flat = [242,262,272,341].includes(code);
+  check(Number.isInteger(code) && labels[code] && Number.isFinite(raw) && raw > 0 && raw <= (flat ? 5000 : 5),
+    'Invalid stat code or value.');
+  const result = {stat_code:code, label:labels[code], raw_f32:raw,
+    value:Number((raw * (flat ? 1 : 100)).toFixed(4)), unit:flat ? 'flat' : 'percent'};
+  if (sub) {
+    check(integer(line.upgrade_count_inferred, 0, 5), 'Invalid substat upgrade count.');
+    result.upgrade_count_inferred = line.upgrade_count_inferred;
+  }
+  return result;
+}
+function card(row) {
+  const {card_key, template_code, level, main_stats, substats} = row;
+  const wearer = row.equipped_character_code ?? null;
+  check(typeof card_key === 'string' && /^rc_[a-f0-9]{24}$/.test(card_key), 'Invalid card reference.');
+  check(integer(template_code, 220000, 239999) && integer(level, 0, 25), 'Unknown card template or level.');
+  const space = template_code >= 230000, i = space ? 0 : template_code % 10;
+  check(space || integer(i, 1, 4), 'Unknown card slot.');
+  check(wearer === null || integer(wearer, 1000, 1999), 'Invalid wearer code.');
+  check(Array.isArray(main_stats) && main_stats.length === (space ? 2 : 1) && Array.isArray(substats) &&
+    (substats.length === 4 || (substats.length === 3 && level < 5)), 'Incomplete card.');
+  const mains = main_stats.map(z => stat(z, false)), subs = substats.map(z => stat(z, true));
+  check(mains.every(z => validMain[i].includes(z.stat_code)), 'Main stat does not match slot.');
+  check(new Set([...mains,...subs].map(z => z.stat_code)).size === mains.length + subs.length, 'Repeated stat.');
+  const upgrades = subs.reduce((a,z) => a + z.upgrade_count_inferred, 0);
+  check(integer(upgrades, Math.floor(level / 5) - 1, Math.floor(level / 5)), 'Level and stat upgrades disagree.');
+  const code = Math.floor(template_code / 100), family = catalog.sets[code];
+  return {card_key, template_code, slot:slots[i], set_code:code, set_name:family?.name ?? null,
+    set_match:family?.match ?? 'unmapped', level, equipped_character_code:wearer,
+    wearer_name:catalog.characters[wearer]?.name ?? null, main_stats:mains, substats:subs};
+}
+function convert(doc) {
+  const snapshot = doc?.format === 'p5x-local-card-snapshot/1';
+  check(snapshot || (doc?.format === 'p5x-inventory' && doc.version === 2), 'Choose a saved card snapshot or Inventory.json v2, not a rotation or set patch.');
+  check(Array.isArray(doc.cards) && integer(doc.cards.length, 1, 20000), 'Expected 1 to 20,000 cards.');
+  const cards = doc.cards.map(card), equipped = new Map(), other = new Map(), party = [], characters = [];
+  check(new Set(cards.map(c => c.card_key)).size === cards.length, 'Duplicate card keys. Open one inventory at a time.');
+  for (const c of cards) {
+    const code = c.equipped_character_code;
+    if (code === null) continue;
+    if (!equipped.has(code)) equipped.set(code, {});
+    const gear = equipped.get(code);
+    check(!gear[c.slot], 'Two cards on the same wearer and slot.');
+    gear[c.slot] = c;
+  }
+  const links = snapshot ? doc.equipped_characters ?? [] : doc.characters;
+  check(Array.isArray(links) && links.length <= 1000, 'Invalid equipment list.');
+  const seen = new Set();
+  for (const row of links) {
+    const code = snapshot ? row.character_code : row.code;
+    check(integer(code, 1000, 1999) && !seen.has(code), 'Invalid or duplicate wearer.');
+    seen.add(code);
+    if (!snapshot) {
+      const gear = equipped.get(code) ?? {};
+      check(row.slotKeys && Object.keys(row.slotKeys).length === Object.keys(gear).length &&
+        Object.values(gear).every(c => row.slotKeys[c.slot] === c.card_key), 'Wearer and card references disagree.');
+    }
+    const item = snapshot ? row.other_equipment_template_if_seen : row.otherEquipmentTemplate;
+    if (item == null) continue;
+    const base = 210000 + Math.floor((code - 1000) / 10) * 100 + (code % 10 - 1) * 10;
+    check(integer(item, base + 1, base + 5), 'Invalid equipment link.');
+    other.set(code, item);
+  }
+  for (const code of [...new Set([...equipped.keys(), ...other.keys()])].sort((a,b) => a - b)) {
+    check(snapshot || seen.has(code), 'Missing wearer reference.');
+    const gear = equipped.get(code) ?? {}, person = catalog.characters[code];
+    const characterId = person?.characterId ?? null;
+    const slotKeys = Object.fromEntries(Object.values(gear).map(c => [c.slot, c.card_key]));
+    characters.push({code, name:person?.name ?? null, characterId, slotKeys, otherEquipmentTemplate:other.get(code) ?? null});
+    if (characterId && slots.every(s => gear[s]?.set_match === 'catalog') &&
+        slots.slice(1).every(s => gear[s].set_code === gear.Sun.set_code)) {
+      party.push({characterId, revelationSetName:gear.Sun.set_name, spaceCardName:gear.Space.set_name});
+    }
+  }
+  return {inventory:{format:'p5x-inventory', version:2,
+    coverage:{completeRosterVerified:false, characterTotalsVerified:false}, characters, cards}, patch:{party}};
+}
+const lines = list => list.map(z => z.label + ' ' + z.value + (z.unit === 'flat' ? '' : '%')).join(' · ');
+function cells(c) {
+  return [(c.set_name || 'Unknown') + (c.set_match === 'catalog' ? '' : ' ?') + ' · ' + c.set_code,
+    c.slot, c.level, c.wearer_name ?? c.equipped_character_code ?? '—', lines(c.main_stats), lines(c.substats)];
+}
+let data, rows, page = 0;
+const size = 60;
+function show() {
+  const query = $('query').value.trim().toLowerCase(), slot = $('slot').value, wear = $('wear').value;
+  const matches = rows.filter(r => (!slot || r.fields[1] === slot) && (!wear || r.wear === wear) && r.search.includes(query));
+  const order = $('order').value;
+  const i = order === 'set' ? 0 : 3;
+  matches.sort((a,b) => order === 'level' ? b.fields[2] - a.fields[2] : String(a.fields[i]).localeCompare(String(b.fields[i])));
+  const start = page * size, end = Math.min(start + size, matches.length);
+  $('page').textContent = matches.length ? (start+1) + '–' + end + ' of ' + matches.length : 'No matches';
+  $('prev').disabled = page === 0;
+  $('next').disabled = end === matches.length;
+  $('rows').replaceChildren();
+  for (const r of matches.slice(start,end)) {
+    const tr = $('rows').insertRow();
+    for (const value of r.fields) tr.insertCell().textContent = value;
+  }
+  $('rows').parentNode.parentNode.scrollTop = 0;
+}
+for (const id of ['slot','wear','query','order']) $(id).oninput = () => { page = 0; show(); };
+$('prev').onclick = () => { page--; show(); };
+$('next').onclick = () => { page++; show(); };
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  if (!file) return;
+  $('file').disabled = true;
+  $('view').hidden = true;
+  data = rows = null;
+  try {
+    check(file.size <= 32 * 1024 * 1024, 'Choose a JSON file under 32 MB.');
+    $('status').textContent = 'Checking cards…';
+    data = convert(JSON.parse(await file.text()));
+    const {cards, characters} = data.inventory;
+    rows = cards.map(c => {
+      const fields = cells(c);
+      const search = [...fields,c.template_code,c.equipped_character_code ?? ''].join(' ').toLowerCase();
+      return {fields, search, wear:c.equipped_character_code === null ? 'off' : 'on'};
+    });
+    $('status').textContent = cards.length + ' cards · ' + rows.filter(r => r.wear === 'on').length +
+      ' equipped · ' + characters.length + ' equipment links';
+    $('sets').disabled = !data.patch.party.length;
+    $('tips').textContent = 'Downloads include every card, not just matches. The optional set patch has ' +
+      data.patch.party.length + ' complete, identified builds and no stat totals.';
+    $('query').value = $('slot').value = $('wear').value = '';
+    page = 0;
+    show();
+    $('view').hidden = false;
+  } catch (e) {
+    $('status').textContent = e instanceof SyntaxError ? 'Invalid JSON. Choose one saved inventory file.' : e.message;
+  } finally {
+    $('file').value = '';
+    $('file').disabled = false;
+  }
+};
+function save(name, contents, type = 'application/json') {
+  const link = document.createElement('a');
+  link.download = name;
+  link.href = URL.createObjectURL(new Blob([contents], {type}));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+$('inventory').onclick = () => save('Inventory.json', JSON.stringify(data.inventory));
+$('sets').onclick = () => save('Simulator-sets.json', JSON.stringify(data.patch, null, 2));
+$('csv').onclick = () => {
+  // Only catalog labels, validated codes and numeric values reach the spreadsheet.
+  const quote = x => '"' + String(x).replace(/"/g,'""') + '"';
+  const lines = ['Card,Set,Slot,Level,Wearer,Main,Substats'];
+  data.inventory.cards.forEach((c,i) => lines.push([c.card_key,...rows[i].fields].map(quote).join(',')));
+  save('Cards.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+};
+</script>
+</body>
+</html>

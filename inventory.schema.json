@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P5X Companion · Inventory v2",
+  "description": "Common local card inventory for the simulator. Coverage and per-card records are shared by both editions. The desktop exporter adds summaries, stat totals for card lines and set-reference metadata. Equipment evidence is not proof of a complete roster.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "coverage",
+    "characters",
+    "cards"
+  ],
+  "properties": {
+    "format": {
+      "const": "p5x-inventory"
+    },
+    "version": {
+      "const": 2
+    },
+    "scope": {
+      "type": "string"
+    },
+    "units": {
+      "type": "string"
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "completeRosterVerified",
+        "characterTotalsVerified"
+      ],
+      "properties": {
+        "completeRosterVerified": {
+          "const": false
+        },
+        "characterTotalsVerified": {
+          "const": false
+        },
+        "includesCandidateSetsInPatch": {
+          "type": "boolean"
+        }
+      }
+    },
+    "summary": {
+      "type": "object"
+    },
+    "characters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/character"
+      }
+    },
+    "cards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/card"
+      }
+    }
+  },
+  "$defs": {
+    "stat": {
+      "type": "object",
+      "required": [
+        "stat_code",
+        "label",
+        "raw_f32",
+        "value",
+        "unit"
+      ],
+      "properties": {
+        "stat_code": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "raw_f32": {
+          "type": "number"
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "percent",
+            "flat"
+          ]
+        },
+        "upgrade_count_inferred": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      }
+    },
+    "character": {
+      "type": "object",
+      "required": [
+        "code",
+        "name",
+        "characterId",
+        "slotKeys"
+      ],
+      "properties": {
+        "code": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 1999
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "baseAlias": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "characterId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "slotKeys": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "Space",
+              "Sun",
+              "Moon",
+              "Star",
+              "Sky"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^rc_[0-9a-f]{24}$"
+          }
+        },
+        "otherEquipmentTemplate": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "fourPieceSet": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "spaceCard": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "candidateSet": {
+          "type": "boolean"
+        },
+        "listedSynergy": {
+          "type": "boolean"
+        },
+        "cardBonuses": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "simulator": {
+          "type": "string"
+        }
+      }
+    },
+    "card": {
+      "type": "object",
+      "required": [
+        "card_key",
+        "template_code",
+        "slot",
+        "set_code",
+        "set_name",
+        "set_match",
+        "level",
+        "equipped_character_code",
+        "wearer_name",
+        "main_stats",
+        "substats"
+      ],
+      "properties": {
+        "card_key": {
+          "type": "string",
+          "pattern": "^rc_[0-9a-f]{24}$"
+        },
+        "template_code": {
+          "type": "integer"
+        },
+        "slot": {
+          "enum": [
+            "Space",
+            "Sun",
+            "Moon",
+            "Star",
+            "Sky"
+          ]
+        },
+        "set_code": {
+          "type": "integer"
+        },
+        "set_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "set_match": {
+          "enum": [
+            "catalog",
+            "candidate",
+            "unmapped"
+          ]
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 25
+        },
+        "equipped_character_code": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 1999
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wearer_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "main_stats": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/stat"
+          }
+        },
+        "substats": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 4,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/stat"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "upgrade_count_inferred"
+                ]
+              }
+            ]
+          }
+        },
+        "uninterpreted_flags": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

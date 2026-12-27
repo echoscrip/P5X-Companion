@@ -1,0 +1,237 @@
+"""Synthetic offline tests: no game, live capture, credentials or administrator access."""
+import hashlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import runpy
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent
+app = runpy.run_path(str(ROOT/'companion.py'))
+reader = app['core']
+unix = runpy.run_path(str(ROOT/'capture_unix.py'))
+flow = (ipaddress.IPv4Address('192.0.2.7'), ipaddress.IPv4Address('192.0.2.9'), 34567, 54321)
+
+
+def number(n):
+    return bytes([n]) if n < 128 else bytes([(n & 127) | 128])+number(n >> 7)
+
+
+def val(idx, n):
+    return number(idx << 3) + number(n)
+
+
+def field(idx, body):
+    return number((idx << 3) | 2)+number(len(body))+body
+
+
+def fake_item(template, token, mains):
+    def stat(code, sub):
+        line = val(1,code)+b'\x15'+struct.pack('<f', 8 if code in reader['FLAT'] else 0.02)
+        return field(4 if sub else 3, line + (val(3,0) if sub else b''))
+    lines = b''.join(stat(k, False) for k in mains) + b''.join(stat(k, True) for k in (371,291,301))
+    detail = val(1,0)+val(2,0)+lines+val(6,0)+val(7,1011)+val(8,0)+val(9,0)
+    head = b''.join(val(i+1,k) for i,k in enumerate((template,1,token,0,0,0,0,0,0)))
+    return field(1,head+field(12,detail)+val(15,0))
+
+
+def sample():
+    records = [(220801,[242]), (220802,[263]), (220803,[281]), (220804,[341]), (231901,[262,272])]
+    return field(7,b''.join(fake_item(t,i+1,m) for i,(t,m) in enumerate(records))+val(2,1))
+
+
+def pcap_header(kind=1, order='<'):
+    return struct.pack(order+'IHHIIII',0xa1b2c3d4,2,4,0,0,65535,kind)
+
+
+def packet(body, seq, kind=1, order='<', dest=54321):
+    link = {0:bytes(4), 1:bytes(12)+b'\x08\x00',113:bytes(16),276:bytes(20),101:b''}[kind]
+    ip = bytearray(40)
+    ip[0],ip[9],ip[32] = 69,6,80
+    ip[12:20] = flow[0].packed+flow[1].packed
+    struct.pack_into('!H',ip,2,40+len(body))
+    struct.pack_into('!HHI',ip,20,34567,dest,seq)
+    frame = link+ip+body
+    return struct.pack(order+'IIII',0,0,len(frame),len(frame))+frame
+
+
+def parse(body):
+    return reader['read_parts']([body])
+
+
+class CompanionTests(unittest.TestCase):
+    def test_complete_and_only_complete(self):
+        payload = sample()
+        doc, patch = app['build'](parse(payload))
+        self.assertEqual(len(doc['cards']),5)
+        self.assertEqual(len(patch['party']),1)
+        self.assertFalse(doc['coverage']['completeRosterVerified'])
+        self.assertFalse(doc['coverage']['characterTotalsVerified'])
+        for broken in (payload[:-1],payload+payload,bytes(4096),payload[:100],b'\x16\x03\x03'+bytes(4096)):
+            with self.assertRaises(ValueError):
+                parse(broken)
+        self.assertNotIn('account', json.dumps(doc).lower())
+
+    def test_transport_parity(self):
+        payload = sample()
+        expected = app['build'](parse(payload))
+        for kind in (1,0,113,276,101):
+            for order in ('<','>'):
+                stream = unix['Incoming'](flow)
+                first = packet(payload[:300],16384,kind,order)
+                raw = (pcap_header(kind,order)+packet(bytes(16384),0,kind,order)+first+first+
+                       packet(payload[300:],16684,kind,order))
+                for start in range(0,len(raw),79):
+                    stream.feed(raw[start:start+79])
+                self.assertEqual(expected,app['build'](stream.finish(reader['read_parts'])))
+                stream.clear()
+                self.assertFalse(stream.bulk)
+        if os.name == 'nt':
+            obs, feed = reader['check_frames']()
+            obs.counts.clear()
+            obs.frames.clear()
+            obs.nextseq = None
+            feed(3,54321,0,bytes(16384))
+            feed(3,54321,16384,payload)
+            self.assertEqual(expected,app['build'](reader['read_parts'](obs.parts)))
+            feed(3,54321,16384,bytes(len(payload)))
+            self.assertEqual(obs.counts['fault'],1)
+            obs.clear()
+
+    def test_wrong_socket_fragment_gap_overlap_and_truncation(self):
+        payload = sample()
+        for invalid in (packet(b'a',16685), packet(b'a',16683), packet(bytes(300),16384),
+                        packet(b'x',16684,dest=12345),packet(payload[300:],16684)[:-1]):
+            stream = unix['Incoming'](flow)
+            stream.feed(pcap_header()+packet(bytes(16384),0)+packet(payload[:300],16384))
+            with self.assertRaises(ValueError):
+                stream.feed(invalid)
+                stream.finish(reader['read_parts'])
+        stream = unix['Incoming'](flow)
+        with self.assertRaises(ValueError):
+            stream.feed(pcap_header()+struct.pack('<IIII',0,0,20,40))
+        with self.assertRaises(ValueError):
+            unix['Incoming'](flow).feed(pcap_header(65534))
+
+    def test_exact_channel_and_restrictions(self):
+        parse_channels = unix['parse_channels']
+        raw = 'p5678\nn192.168.1.5:5367->1.1.1.1:12345\n'
+        self.assertEqual(len(parse_channels(raw,5678)),1)
+        self.assertFalse(parse_channels(raw.replace('12345','443'),5678))
+        self.assertFalse(parse_channels(raw.replace('1.1.1.1','127.0.0.1'),5678))
+        for invalid in (raw.replace('p5678','p123'),raw+raw.replace('5367','5368')):
+            with self.assertRaises(ValueError):
+                parse_channels(invalid,5678)
+        command = unix['capture_command']('/usr/bin/dumpcap','any',flow,30)
+        self.assertIn('-p',command)
+        self.assertEqual(command[-2:],['-w','-'])
+        self.assertEqual(command[command.index('-f')+1],
+            'ip and tcp and src host 192.0.2.7 and dst host 192.0.2.9 and src port 34567 and dst port 54321')
+
+    def test_cli_file_pairing_and_invalid_input_preserves_history(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            original = directory/'sample.json'
+            original.write_text(json.dumps({'format':'p5x-local-card-snapshot/1',**parse(sample())}))
+            command = [sys.executable,'-I','-S','-B',str(ROOT/'companion.py'),'--input',str(original),
+                       '--out',root,'--formats','inventory','simulator','web','csv']
+            result = subprocess.run(command,capture_output=True,timeout=30)
+            self.assertEqual(result.returncode,0,result.stderr)
+            snapshot = next(directory.glob('P5X-*'))
+            latest = directory/'Companion latest'/'Inventory.json'
+            content = latest.read_bytes()
+            self.assertEqual((snapshot/'Inventory.json').read_bytes(),content)
+            self.assertIn(b'"version":2',content)
+            self.assertTrue((snapshot/'Simulator-sets.json').is_file())
+            self.assertNotIn(b'/*SNAPSHOT*/null',(snapshot/'Inventory.html').read_bytes())
+            self.assertTrue((snapshot/'Cards.csv').is_file())
+            self.assertEqual(len(app['read_input'](latest)['cards']),5)
+            app['write_exports'](app['read_input'](latest),directory,['inventory'])
+            self.assertEqual(latest.read_bytes(),content)
+            invalid=json.loads(content)
+            invalid['characters'][0]['slotKeys']={}
+            original.write_text(json.dumps(invalid))
+            with self.assertRaisesRegex(ValueError,'references disagree'):
+                app['read_input'](original)
+            invalid=json.loads(content)
+            invalid['cards'][0]['main_stats'][0]['unit']='percent'
+            original.write_text(json.dumps(invalid))
+            with self.assertRaisesRegex(ValueError,'units'):
+                app['read_input'](original)
+            original.write_text('{}')
+            self.assertNotEqual(subprocess.run(command,capture_output=True,timeout=30).returncode,0)
+            self.assertEqual(latest.read_bytes(),content)
+            self.assertEqual(len(list(directory.glob('P5X-*'))),2)
+            print('Synthetic Inventory.json SHA-256:',hashlib.sha256(content).hexdigest())
+
+    def test_no_wait_or_capture_on_cancel(self):
+        cancel = threading.Event()
+        cancel.set()
+        with self.assertRaises(ValueError):
+            app['wait_for_client'](lambda _: None,cancel,lambda: True)
+
+    @unittest.skipUnless(sys.platform in ('linux','darwin'),'Unix-only pipe transport')
+    def test_unix_pipe_with_synthetic_login(self):
+        # A real unprivileged pipe and selector, but no dumpcap or capture capability.
+        class Child:
+            def __init__(self):
+                r,w=os.pipe()
+                self.stdout=os.fdopen(r,'rb',buffering=0)
+                self.writer=os.fdopen(w,'wb',buffering=0)
+                self.data=pcap_header()+packet(bytes(16384),0)+packet(sample(),16384)
+                self.thread=threading.Thread(target=lambda: self.writer.write(self.data))
+                self.thread.start()
+            def poll(self):return None
+            def terminate(self):self.thread.join(2);self.writer.close()
+            def wait(self,timeout):return 0
+
+        args=[]
+        def fake(command,**kwargs):
+            args.append(command)
+            self.assertEqual(kwargs['stdout'],subprocess.PIPE)
+            return Child()
+        messages=[]
+        with mock.patch.dict(unix['read_flow'].__globals__,interface_for=lambda _:'test'), \
+                mock.patch.object(subprocess,'Popen',side_effect=fake):
+            result=unix['read_flow']('dumpcap',flow,lambda:True,time.monotonic()+10,
+                                     messages.append,threading.Event(),reader['read_parts'])
+            self.assertEqual(app['build'](result),app['build'](parse(sample())))
+            self.assertEqual(len(args),1)
+            self.assertEqual(args[0][-2:],['-w','-'])
+            cancel=threading.Event()
+            cancel.set()
+            with self.assertRaises(ValueError):
+                unix['read_flow']('dumpcap',flow,lambda:True,time.monotonic()+10,
+                                  messages.append,cancel,reader['read_parts'])
+            self.assertEqual(len(args),1)
+
+    @unittest.skipUnless(sys.platform in ('linux','darwin'),'Unix-only process ownership checks')
+    def test_real_local_socket_metadata(self):
+        # Query only our current test process and loopback. Production rejects loopback.
+        if not (Path('/usr/bin/lsof').exists() or Path('/usr/sbin/lsof').exists()):
+            self.skipTest('lsof not installed')
+        pid = os.getpid()
+        name = unix['query']('ps','-p',str(pid),'-o','comm=').strip().split('/')[-1].casefold()
+        with mock.patch.dict(unix['identity'].__globals__,GAME_NAMES={name}):
+            self.assertIn(pid,unix['clients']())
+            identity = unix['identity'](pid)
+            with socket.socket() as server:
+                server.bind(('127.0.0.1',0))
+                server.listen(1)
+                with socket.create_connection(server.getsockname(),timeout=2) as client, server.accept()[0]:
+                    text = unix['query']('lsof','-nP','-a','-p',str(pid),'-i4TCP','-sTCP:ESTABLISHED','-Fpn')
+                    self.assertIn('127.0.0.1:',text)
+                    self.assertFalse(unix['channels'](pid,identity))
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
