@@ -21,6 +21,11 @@ import time
 from collections import Counter, defaultdict
 
 ROOT=Path(__file__).resolve().parent
+SIMULATOR_URL='https://p5x-simulator.com/?cards=1'
+
+def paired_inventory(snapshot):
+    return snapshot.parent/'Companion latest'/'Inventory.json'
+
 READER=ROOT/'reader.py'
 SHA='0B21A000CCBEB157F24B5A8FD14EAF9A9B6BCCF956160DDBC22195EB25DFFC0A'
 def ensure(ok,error):
@@ -378,7 +383,7 @@ def execute(opt,log,cancel):
     folder,note=write_exports(raw,Path(opt.out),opt.formats,opt.candidates)
     log(f"{note['cards']:,} cards | {note['wearers']} wearers | {note['simulatorRows']} eligible simulator rows")
     if 'inventory' in opt.formats:
-        log(f"{note['cards']:,} cards exported. In Cards, link "+str(folder.parent/'Companion latest'/'Inventory.json'))
+        log(f"Inventory ready: {note['cards']:,} cards. Link "+str(paired_inventory(folder)))
     return folder
 
 def open_folder(folder):
@@ -428,7 +433,8 @@ def gui():
         ttk.Checkbutton(row,text=label,variable=fmt[k],width=36).pack(side='left')
     maybe=tk.BooleanVar(value=False)
     ttk.Checkbutton(frame,text='Include candidate set names in simulator import (review Sets.csv first)',variable=maybe).pack(anchor='w',pady=4)
-    ttk.Label(frame,text='Link Companion latest / Inventory.json in Cards. Your dated snapshots stay separate. Live capture on macOS and Linux is experimental.',foreground='#55555d',wraplength=630).pack(anchor='w')
+    ttk.Label(frame,text='Each run reads one login or saved file. Live capture on macOS and Linux is experimental.',
+              foreground='#55555d',wraplength=630).pack(anchor='w')
     heading('3   Export folder')
     row=line()
     def choose():
@@ -450,7 +456,10 @@ def gui():
             busy[0]=False;start.config(state='normal');stop.config(state='disabled')
             if kind=='ok':
                 last[0]=data;show.config(state='normal');status_line.config(fg='#146247')
-                if (data/'Inventory.json').is_file():link.config(state='normal')
+                if (data/'Inventory.json').is_file() and paired_inventory(data).is_file():
+                    link.config(state='normal');copy.config(state='normal')
+                    status.set('Inventory ready. Link this file once, then use Live import to review new logins.')
+                    location.set(str(paired_inventory(data)))
             else:
                 status.set('Not exported: '+data);status_line.config(fg='#9a1b35')
         win.after(100,poll)
@@ -461,7 +470,7 @@ def gui():
         opts=argparse.Namespace(input=src.get(),capture=None if mode.get()=='file' else mode.get(),formats=fs,
                                 candidates=maybe.get(),out=output.get())
         start.config(state='disabled');stop.config(state='normal');show.config(state='disabled')
-        link.config(state='disabled')
+        link.config(state='disabled');copy.config(state='disabled');location.set('')
         busy[0]=True;cancel.clear();status_line.config(fg='#9a1b35')
         threading.Thread(target=worker,args=(opts,),daemon=True).start()
     def close():
@@ -473,8 +482,24 @@ def gui():
     stop=ttk.Button(row,text='Cancel',command=cancel.set,state='disabled');stop.pack(side='left',padx=8)
     show=ttk.Button(row,text='Open result folder',command=lambda:open_folder(last[0]),state='disabled')
     show.pack(side='right')
-    link=ttk.Button(row,text='Show linked inventory',command=lambda:open_folder(last[0].parent/'Companion latest'),state='disabled')
-    link.pack(side='right',padx=8)
+    heading('4   Pair with Revelation Cards')
+    location=tk.StringVar()
+    ttk.Entry(frame,textvariable=location,state='readonly').pack(fill='x')
+    def copy_path():
+        win.clipboard_clear()
+        win.clipboard_append(location.get())
+        status.set('Path copied. Choose Link inventory file in Cards and select Inventory.json.')
+    def open_simulator():
+        import webbrowser
+        # Never pass a local path, identifier, credential or inventory to the browser.
+        if not webbrowser.open_new_tab(SIMULATOR_URL):
+            status.set('Open p5x-simulator.com and choose Revelation Cards.')
+    row=line()
+    ttk.Button(row,text='Open simulator',command=open_simulator).pack(side='left')
+    copy=ttk.Button(row,text='Copy file path',command=copy_path,state='disabled')
+    copy.pack(side='left',padx=8)
+    link=ttk.Button(row,text='Show linked inventory',command=lambda:open_folder(paired_inventory(last[0]).parent),state='disabled')
+    link.pack(side='right')
     win.update_idletasks()
     win.geometry(f"{max(725,win.winfo_reqwidth()+18)}x{max(645,win.winfo_reqheight()+70)}")
     win.protocol('WM_DELETE_WINDOW',close);poll();win.mainloop()

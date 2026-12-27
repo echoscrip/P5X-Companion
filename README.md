@@ -33,13 +33,20 @@ A different game's importer is not approval for this one. Review the
 2. Click **Start export**. For a live snapshot, wait for **READY** before
    signing in. If you started already in game, return to title when prompted,
    then sign in once. Wait for a validated export. You can cancel.
-3. In a simulator version with **Cards** (phone: **Party → Revelation Cards**),
-   choose **Link inventory file** if offered, or **Open inventory**.
-   Pick **Exports → Companion latest → Inventory.json**. After a new successful
-   export, choose **Cards → Refresh linked file** and confirm, or open it
-   again. Linking lasts for that browser session. No server, account or
-   clipboard token is needed. Dated snapshots remain separate.
-4. Select one character or a party. Open a fixed rotation, choose any sets
+3. Click **Open simulator** or open **Revelation Cards** in your existing
+   simulator tab (phone: **Party → Revelation Cards**). **Open simulator**
+   opens [a fixed URL](https://p5x-simulator.com/?cards=1) without sending
+   a file, path or account ID. If your version offers **Link inventory file**,
+   pick **Exports → Companion latest → Inventory.json**. Use **Copy file path**
+   to paste the path into the file picker, not into a website or chat.
+4. In versions with **Live import**, enable it and leave the Cards panel open.
+   When it is visible again after a new export, review the changes. Choose
+   **Replace inventory** or **Keep current**. The inventory omits account IDs,
+   so even a verified update needs your confirmation. Settings, locks and
+   reviewed set names reset on replacement. Closing the panel stops watching.
+   To update manually use **Cards → Refresh linked file**. Without file linking
+   use **Open inventory** or **Replace**. Nothing listens on a network port.
+5. Select one character or a party. Open a fixed rotation, choose any sets
    to keep and optionally set a Pierce floor. Check tentative set names.
    Review the proposed cards and projected score before applying in the simulator.
 
