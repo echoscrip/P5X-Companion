@@ -46,6 +46,12 @@ Open a rotation, select one character or a party, and optionally preset sets or 
 
 **Inventory.json** preserves card keys, rolls, levels and equipment links. Those links do not verify a full roster or final character totals. **Simulator-sets.json** is a set-name patch for eligible equipped builds, not an inventory. The Live ZIP also supports a local HTML viewer and CSVs. [Mapping notes](https://github.com/echoscrip/P5X-Companion/blob/main/offline/README.md#reference-provenance).
 
+### roster and equipped weapons
+
+Open **Revelation Cards → Roster** in the simulator. Check the character list, fill missing Awareness or reuse your saved ranks, then preview changes to **My Roster** or to the current party. These are separate actions. Nothing is equipped in the game.
+
+Inventory v2 can carry per-character `owned`, `awareness`, `weaponStars` and `weaponRefine` values. The reader recognizes equipped 4★ and 5★ templates; only a 5★ can supply R0–R6 in the simulator. Older inventories may lack the refine. A partial login can omit characters or weapons, and a weapon link alone does not prove ownership. Awareness is preserved when supplied, never estimated from cards or weapons.
+
 ### cli usage
 
 From the extracted Live ZIP or source checkout, run these with Python 3.11 or newer. On Windows use `py -3.14` instead of `python3`. Only the GUI requires Tk.

@@ -107,7 +107,10 @@ function load(doc){
  });
  const people=doc.characters.map(r=>{
    if(!Number.isInteger(r.code)||!r.cardBonuses)throw Error('Invalid character.');
-   return [r.code,safe(r.name,'#'+r.code),bonusKeys.map(([k])=>num(r.cardBonuses[k]))];
+   const rank = n => Number.isInteger(n) && n >= 0 && n <= 6;
+   const a = rank(r.awareness) ? ' · A'+r.awareness : '';
+   const w = [4,5].includes(r.weaponStars) ? ' · '+r.weaponStars+'★'+(rank(r.weaponRefine)?' R'+r.weaponRefine:'') : '';
+   return [r.code,safe(r.name,'#'+r.code)+a+w,bonusKeys.map(([k])=>num(r.cardBonuses[k]))];
  });
  for(const r of newcards)if(r[3]){
     if(!mapped.has(r[3]))mapped.set(r[3],Array(5).fill(null));
@@ -128,7 +131,7 @@ function load(doc){
     for(const n of stats.sort((a,b)=>labels[a][0].localeCompare(labels[b][0])))$(ctl).add(new Option(labels[n][0],n));
  }
  $('bonushead').innerHTML='<tr><th>Character</th><th>Cards</th>'+bonusKeys.map(x=>'<th>'+x[1]+'</th>').join('')+'</tr>';
- $('bonuses').innerHTML=people.map(([code,name,stats])=>'<tr><td>'+(mapped.has(code)?linked(code):name+' · other gear only')+'</td><td>'+(mapped.get(code)||[]).filter(Boolean).length+'</td>'+stats.map((x,i)=>'<td>'+(x===''?'—':x+(bonusKeys[i][2]?'%':''))+'</td>').join('')+'</tr>').join('');
+ $('bonuses').innerHTML=people.map(([code,name,stats])=>'<tr><td>'+(mapped.has(code)?linked(code):name+' · no cards')+'</td><td>'+(mapped.get(code)||[]).filter(Boolean).length+'</td>'+stats.map((x,i)=>'<td>'+(x===''?'—':x+(bonusKeys[i][2]?'%':''))+'</td>').join('')+'</tr>').join('');
  $('state').textContent=people.length+' equipment references  ·  '+(people.length-ownerMap.size)+' without cards  ·  No live connection';
  $('activeArea').hidden=false;clearForm();view('cards');
 }

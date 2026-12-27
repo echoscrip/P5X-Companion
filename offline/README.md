@@ -20,11 +20,14 @@ a protected file or an inventory you intend to keep private.
 - Simulator-sets.json: only characters with four matching regular cards plus
   Space and catalog names. This is a set-name patch, NOT a card inventory.
 
-Equipment references do not establish a complete roster or character totals.
+In Simulator > Revelation Cards > Roster, review card wearers and equipped
+5-star refines. This converter preserves supplied Awareness and equipped
+weapon ranks. Older files may have neither. No rank is filled from a missing
+value. Equipment references do not establish a complete roster or character totals.
 Search and filters affect the display only; downloads use the complete input.
 
 ## Reference provenance
 
-These names come from a versioned community reference table, not an official schema. Public metadata supplied [character identities](https://github.com/P5X-Stuff/p5x-voice-captions/tree/1ff6c1b028ab02f838606267f4407f52423887f9/src/Captions), [early character IDs](https://github.com/TheLostTree/P5XData/blob/b495e7244c374ae2a4f76893dcfbfe6b05db9ced/excel/ConfThief.json), [card templates](https://github.com/TheLostTree/P5XData/blob/b495e7244c374ae2a4f76893dcfbfe6b05db9ced/excel/ConfCardList.json), [set IDs](https://github.com/TheLostTree/P5XData/blob/b495e7244c374ae2a4f76893dcfbfe6b05db9ced/excel/ConfCardSuit.json), [additional set identifiers](https://github.com/OTTYSS/P5X-Russian-translate/blob/1229d9fbd1523fb732271e2d8399e8fea51ca3a6/Dump/ConfDataDevelop/CardSuit.json), and [stat IDs](https://github.com/TheLostTree/P5XData/blob/b495e7244c374ae2a4f76893dcfbfe6b05db9ced/excel/ConfAttr.json). Names and variants use the target simulator's terminology when available.
+These names come from a versioned community reference table, not an official schema. Public metadata supplied [character identities](https://github.com/P5X-Stuff/p5x-voice-captions/tree/1ff6c1b028ab02f838606267f4407f52423887f9/src/Captions), [early character IDs](https://github.com/TheLostTree/P5XData/blob/b495e7244c374ae2a4f76893dcfbfe6b05db9ced/excel/ConfThief.json), [card templates](https://github.com/TheLostTree/P5XData/blob/b495e7244c374ae2a4f76893dcfbfe6b05db9ced/excel/ConfCardList.json), [set IDs](https://github.com/TheLostTree/P5XData/blob/b495e7244c374ae2a4f76893dcfbfe6b05db9ced/excel/ConfCardSuit.json), [additional set identifiers](https://github.com/OTTYSS/P5X-Russian-translate/blob/1229d9fbd1523fb732271e2d8399e8fea51ca3a6/Dump/ConfDataDevelop/CardSuit.json), [weapon families](https://github.com/TheLostTree/P5XData/blob/b495e7244c374ae2a4f76893dcfbfe6b05db9ced/excel/ConfWeapon.json), [later families](https://github.com/OTTYSS/P5X-Russian-translate/blob/1229d9fbd1523fb732271e2d8399e8fea51ca3a6/Dump/ConfDataDevelop/Weapon.json), and [stat IDs](https://github.com/TheLostTree/P5XData/blob/b495e7244c374ae2a4f76893dcfbfe6b05db9ced/excel/ConfAttr.json). Names and variants use the target simulator's terminology when available.
 
 Where a direct mapping was unavailable, the release period and compatible set pairings helped identify possible names. They do not prove a numeric ID. Confirm suggestions before using them in a search. The application never contacts these sources.

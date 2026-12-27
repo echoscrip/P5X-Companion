@@ -44,6 +44,12 @@ def fake_item(template, token, mains):
     return field(1,head+field(12,detail)+val(15,0))
 
 
+def weapon(template,rank,owner=1011):
+    head = b''.join(val(i+1,k) for i,k in enumerate((template,1,42,0,0,0,0,0,0)))
+    detail = b''.join(val(i,v) for i,v in ((1,0),(2,1),(3,0),(4,rank),(8,0),(9,owner)))
+    return field(1,head+field(10,detail)+val(15,0))
+
+
 def sample():
     records = [(220801,[242]), (220802,[263]), (220803,[281]), (220804,[341]), (231901,[262,272])]
     return field(7,b''.join(fake_item(t,i+1,m) for i,(t,m) in enumerate(records))+val(2,1))
@@ -81,8 +87,44 @@ class CompanionTests(unittest.TestCase):
                 parse(broken)
         self.assertNotIn('account', json.dumps(doc).lower())
 
+    def test_equipped_profiles_and_zero_ranks(self):
+        for stars,rank in ((5,0),(5,6),(4,4)):
+            parsed = parse(weapon(210099+stars,rank)+sample())
+            public,patch = app['build'](parsed)
+            row = public['characters'][0]
+            self.assertEqual((row['weaponStars'],row['weaponRefine']),(stars,rank))
+            self.assertNotIn('awareness',row)
+            self.assertNotIn('owned',row)
+            self.assertEqual(public['summary']['equippedFiveStarRanks'],int(stars==5))
+            self.assertNotIn('activeRefine',str(patch))
+            row.update(awareness=0,owned=True)
+            public['characters'].append(dict(code=1021,owned=True,slotKeys={},awareness=2))
+            with tempfile.TemporaryDirectory() as td:
+                path = Path(td)/'test.json'
+                def read():
+                    path.write_text(json.dumps(public),encoding='utf8')
+                    return app['build'](app['read_input'](path))[0]
+                restored = read()['characters']
+                self.assertEqual(restored[0],row)
+                self.assertEqual(restored[1]['awareness'],2)
+                self.assertNotIn('weaponRefine',restored[1])
+                for key,value in (('awareness',7),('awareness',True),('weaponStars',9),
+                                  ('weaponRefine',-1),('weaponRefine','0'),('owned',1)):
+                    old = row[key]
+                    row[key]=value
+                    with self.assertRaises(ValueError): read()
+                    row[key]=old
+        for prefix in (weapon(210104,0)+weapon(210103,2),weapon(210104,7),
+                       weapon(210104,6,0),weapon(210105,0),weapon(210204,6)):
+            row = app['build'](parse(prefix+sample()))[0]['characters'][0]
+            self.assertNotIn('weaponRefine',row)
+        # A previous export may identify the template but never recorded R.
+        legacy = parse(sample())
+        legacy['other']={'1011':210104}
+        self.assertNotIn('weaponRefine',app['build'](legacy)[0]['characters'][0])
+
     def test_transport_parity(self):
-        payload = sample()
+        payload = weapon(210104,0)+sample()
         expected = app['build'](parse(payload))
         for kind in (1,0,113,276,101):
             for order in ('<','>'):
