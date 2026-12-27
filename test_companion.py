@@ -150,7 +150,7 @@ class CompanionTests(unittest.TestCase):
             latest = directory/'Companion latest'/'Inventory.json'
             self.assertEqual(app['paired_inventory'](snapshot), latest)
             self.assertEqual(app['SIMULATOR_URL'],'https://p5x-simulator.com/?cards=1')
-            self.assertIn('Inventory ready: 5 cards',result.stdout.decode(errors='replace'))
+            self.assertIn('Archive ready: 5 cards',result.stdout.decode(errors='replace'))
             content = latest.read_bytes()
             self.assertEqual((snapshot/'Inventory.json').read_bytes(),content)
             self.assertIn(b'"version":2',content)

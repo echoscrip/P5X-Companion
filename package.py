@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / 'dist'
 LIVE = ('P5X Companion.cmd', 'P5X Companion.command', 'companion.py', 'reader.py',
         'capture_unix.py', 'catalog.json', 'inventory.schema.json', 'Browse.html', 'README.md',
-        'test_companion.py')
+        'test_companion.py', 'docs/waiting.svg', 'docs/ready.svg')
 
 
 def text(relative):

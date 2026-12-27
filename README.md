@@ -1,122 +1,104 @@
-# P5X Companion
+# p5x-companion
 
-A local Revelation Card exporter for [P5X Simulator](https://p5x-simulator.com/).
-Turn a supported login snapshot into an individual-card inventory. Plan a
-matching four-piece set and a Space card for one or more characters without
-opening every card in the game. The app does not equip anything.
+_A local inventory exporter for a turn-based game._
 
-## Choose a download
+Exports individual Revelation Cards to [Inventory.json](./inventory.schema.json).
+Made for [P5X-Simulator](https://p5x-simulator.com/).
 
-| Download | What it does |
-| --- | --- |
-| [Offline ZIP](https://github.com/echoscrip/P5X-Companion/releases/latest/download/P5X-Companion.zip) | Extract and open **P5X Companion.html** in your browser. Browse a saved snapshot or inventory JSON and export JSON, set presets or CSV. No installation or capture. |
-| [Live ZIP](https://github.com/echoscrip/P5X-Companion/releases/latest/download/P5X-Companion-Live.zip) | Extract the entire folder. Source scripts for one login, an offline converter, CSVs and a local viewer. Requires Python. No capture drivers or prebuilt executable included. |
+## run
 
-[Releases and SHA-256 checksums](https://github.com/echoscrip/P5X-Companion/releases/latest).
-The archives are unsigned. Match the complete SHA-256 printed by
-`Get-FileHash .\P5X-Companion-Live.zip` on Windows,
-`shasum -a 256 P5X-Companion-Live.zip` on macOS or
-`sha256sum P5X-Companion-Live.zip` on Linux with the release checksum.
-This checks file integrity, not publisher identity. Use only the offline
-download if you don't want a capture program.
+- Download the [latest release](https://github.com/echoscrip/P5X-Companion/releases/latest).
+  - **Windows x64:** use [the launcher](https://github.com/echoscrip/P5X-Companion/releases/latest/download/p5x-companion-pktmon-x64.exe). It requires **64-bit Python 3.14 with Tk** from [python.org](https://www.python.org/downloads/windows/). Open the launcher normally. Approve the Windows prompt only when you start a live export. No separate capture driver is needed.
+  - **macOS / Linux:** extract the [Live ZIP](https://github.com/echoscrip/P5X-Companion/releases/latest/download/P5X-Companion-Live.zip), check the [pcap instructions](#pcap-instructions), then run `sh "P5X Companion.command"` in its folder. Live capture on these systems is experimental.
+  - **Already have a JSON file?** Use the [offline ZIP](https://github.com/echoscrip/P5X-Companion/releases/latest/download/P5X-Companion.zip) on any of the three platforms. No Python or capture access needed.
+- **Launch the game and stop at the title screen. Do not enter the game yet.**
+- Open Companion. Choose **At title screen**, leave **Inventory JSON** selected, and click **Start export**. Wait for **READY**.
 
-**Account risk:** This is unofficial. [SEGA's enforcement notice](https://persona5x.com/news/details/000305cxkjpail.html)
-lists data mining and external tools among unauthorized activities and warns
-about suspensions. Passive observation is not proof of permission or safety.
-A different game's importer is not approval for this one. Review the
-[game terms](https://persona5x.com/rules/en/terms-of-use/) before deciding.
+  <img src="./docs/waiting.svg" alt="At title screen selected. READY: Log in to the game in this client." width="510">
 
-## Pair with Cards
+- Enter the game once. Stay connected until Companion says **Archive ready**. The inventory is already saved.
 
-1. In the desktop Companion, select a saved file or one of the login modes.
-   Keep **Inventory JSON** selected. Use a private export folder, one per account.
-2. Click **Start export**. For a live snapshot, wait for **READY** before
-   signing in. If you started already in game, return to title when prompted,
-   then sign in once. Wait for a validated export. You can cancel.
-3. Click **Open simulator** or open **Revelation Cards** in your existing
-   simulator tab (phone: **Party → Revelation Cards**). **Open simulator**
-   opens [a fixed URL](https://p5x-simulator.com/?cards=1) without sending
-   a file, path or account ID. If your version offers **Link inventory file**,
-   pick **Exports → Companion latest → Inventory.json**. Use **Copy file path**
-   to paste the path into the file picker, not into a website or chat.
-4. In versions with **Live import**, enable it and leave the Cards panel open.
-   When it is visible again after a new export, review the changes. Choose
-   **Replace inventory** or **Keep current**. The inventory omits account IDs,
-   so even a verified update needs your confirmation. Settings, locks and
-   reviewed set names reset on replacement. Closing the panel stops watching.
-   To update manually use **Cards → Refresh linked file**. Without file linking
-   use **Open inventory** or **Replace**. Nothing listens on a network port.
-5. Select one character or a party. Open a fixed rotation, choose any sets
-   to keep and optionally set a Pierce floor. Check tentative set names.
-   Review the proposed cards and projected score before applying in the simulator.
+  <img src="./docs/ready.svg" alt="Archive ready. Use Open simulator, Copy file path or Show linked inventory." width="510">
 
-A snapshot is **one login**, not a continuous tracker of every upgrade.
-A failed validation never replaces the latest inventory. The folder named
-**Companion latest** is managed by the exporter; keep your own files elsewhere.
-Do not publish inventories, login captures, protected files or account details.
+- Get the cards into [P5X-Simulator](https://p5x-simulator.com/):
+  1. **Live import** (when available). Click **Open simulator**, or open **Cards** in your existing tab. On a phone, use **Party → Revelation Cards**. Choose **Link inventory file** and select **Companion latest → Inventory.json**. Turn on **Live import** and leave the panel open. After your next export, return to the panel, review the changes and choose **Replace inventory** or **Keep current**.
+  2. **File import**. Click **Open result folder**. Use **Open inventory** in Cards and select **Inventory.json**. To load another snapshot later, choose **Replace**.
 
-## Native setup and limits
+Each run reads one login. Live import watches the linked file while the panel is open and visible, **not** individual upgrades during play. You can also use **Cards → Refresh linked file**. Closing the panel stops watching; **Unlink** or reloading forgets the file. Use a separate folder per account. Replacing the inventory resets card settings, locks and reviewed names, not the rotation.
 
-Use Python 3.11 or newer (Tk for the GUI) as your normal user. No pip
-packages are needed. CLI mode works without Tk. The process must run on the
-same computer as the game. It needs an identifiable PC client and a supported
-inbound IPv4 TCP login stream, not cloud gaming or a remote device.
+**Troubleshooting**
 
-| Platform | One-login capture | Launch |
-| --- | --- | --- |
-| Windows x64 | Windows Packet Monitor; supported client path ends in `P5XGOOGLE_EN\Client\PC\P5X.exe`. Use signed Python.org Python 3.14 with the launcher. The isolated helper requests Windows approval only for live capture. | **P5X Companion.cmd** |
-| macOS | **Experimental, not live-game verified.** Requires an already authorized Wireshark dumpcap, lsof and a visible P5X process owning the socket. | `sh "P5X Companion.command"` |
-| Linux | **Experimental, not live-game verified.** Requires an already authorized Wireshark dumpcap, lsof and a visible P5X process owning the socket. | `sh "P5X Companion.command"` |
+- **Already in the game?** Choose **Signed in now** and wait for READY before returning to the title screen and signing in again. If the client is closed, choose **Wait for launch** and open it within five minutes.
+- **No archive?** Check that only one local PC client is open and that the login finished. A partial or unsupported snapshot does not replace the latest file. No need to open each card.
+- **Can't find the file?** Use **Show linked inventory** or **Copy file path**. Paste the path in the file picker, not in a chat. The Windows launcher defaults to `%LOCALAPPDATA%\P5X Companion\Exports`. The Live ZIP defaults to `Exports` next to the scripts.
+- **No Link button?** Use file import. The offline ZIP works in a browser even if the game runs on a different computer.
+- **Launcher won't start?** Check Python and Tk, or use the Live ZIP and run the preflight below. Do not turn off operating system protections.
 
-[Wireshark capture permissions](https://wiki.wireshark.org/CaptureSetup/CapturePrivileges)
-are separate from installing this app. Do not run Companion as root. A generic
-Wine, Proton or CrossOver host, a game whose socket belongs to another process,
-or an unsupported client may prevent capture. The app does not broaden the
-filter when identification fails. In that case, transfer an exported JSON
-from the supported PC instead. Windows-protected files can only be opened
-by the original Windows account. Offline JSON is portable.
+**Alternatively, if you have a saved snapshot:**
 
-### CLI
+- Extract the offline ZIP, open **P5X Companion.html**, and choose your saved inventory or card snapshot JSON.
+- For a protected `.dpapi` sample, use **Saved sample / JSON** in the desktop app on the original Windows account. Click **Start export**. You do not need to sign in again.
+- Use **Inventory.json** for individual cards. Raw network capture files are not accepted.
 
-Run these from the extracted folder. On Windows substitute `py -3.14` for
-`python3`. Preflight checks local prerequisites, not a real game login.
+### cards
+
+Open a rotation, select one character or a party, and optionally preset sets or a minimum Pierce Rate. Compare four matching cards plus a Space card. Choose rotation scoring to compare complete assignments without giving two people the same card. Confirm tentative set names before scoring. Applying changes the simulator, not the game.
+
+**Inventory.json** preserves card keys, rolls, levels and equipment links. Those links do not verify a full roster or final character totals. **Simulator-sets.json** is a set-name patch for eligible equipped builds, not an inventory. The Live ZIP also supports a local HTML viewer and CSVs. [Mapping notes](https://github.com/echoscrip/P5X-Companion/blob/main/offline/README.md#reference-provenance).
+
+### cli usage
+
+From the extracted Live ZIP or source checkout, run these with Python 3.11 or newer. On Windows use `py -3.14` instead of `python3`. Only the GUI requires Tk.
+
+```text
+Usage: python3 -I -S -B companion.py [OPTIONS]
+
+  --input FILE                  Export an existing local snapshot or inventory
+  --capture {launch,title,ingame}
+                                Wait for the client, a login or a re-login
+  --out DIRECTORY               Choose the export folder
+  --formats FORMAT [FORMAT ...] inventory, simulator, web, csv; protected on Windows
+  --candidates                  Include tentative sets in a review-only patch
+  --preflight                   Check local prerequisites without starting capture
+  -h, --help                    Print help
+```
 
 ```sh
 python3 -I -S -B companion.py --preflight
-python3 -I -S -B companion.py --input /path/to/Inventory.json --formats inventory simulator web csv
 python3 -I -S -B companion.py --capture title --formats inventory
+python3 -I -S -B companion.py --input ./Inventory.json --out ./Exports --formats inventory csv
 ```
 
-Live modes: `title`, `ingame`, `launch` (wait for the client for up to five
-minutes, then enter title mode). Run explicitly for each new login. There
-is no startup service. A successful export leaves:
+Choose either `--input` or `--capture`. With neither, the desktop app opens. The Windows launcher supports the GUI and `--preflight`; use the Live ZIP for the full CLI.
 
-- **Inventory.json**: portable `p5x-inventory` v2. Pseudonymous card keys,
-  numeric codes, levels, main/substat rolls and equipment links. Percent
-  values are percentage points; raw values use fractions. See [schema](inventory.schema.json).
-- **Simulator-sets.json**: optional set-name patch only for complete builds.
-  It does not contain your individual cards. The default excludes tentative names.
-- **Inventory.html**, CSVs and **Report.json**: local inspection, roll details,
-  mapping confidence and exclusions. Treat all exports as private.
-- **Inventory.dpapi**: optional Windows-only protected numeric snapshot.
+## build from source
 
-The parser requires one complete, validated group of records from the user's
-own game socket. It does not modify the game, send game packets, read
-game memory, decrypt traffic or extract credentials. Unsupported data is
-not a reason to disable protection. It never saves raw network captures.
-Equipment evidence is not a complete roster or a source of final character
-stats. A card's numeric code is more reliable than an inferred display name.
-[Mapping sources and limitations](offline/README.md#reference-provenance).
-
-## Verify or build from source
+No pip packages are required.
 
 ```sh
 python3 -I -S -B test_companion.py
 python3 -I -S -B package.py
 ```
 
-Tests use synthetic records, simulated link-layer framing and (on Unix)
-local loopback socket metadata. They do not sign in or capture game traffic.
-The packager writes two fixed allowlists to **dist/**, never the export folder.
-Builds are intended to be byte-reproducible. Report bugs with the OS, program
-version and nonsensitive error text, not a capture or an account file.
+The two ZIPs and their SHA-256 files appear in `dist/`. On Windows with the Visual Studio .NET desktop build tools and .NET Framework 4.8, also run:
+
+```powershell
+py -3.14 -I -S -B build_windows.py
+```
+
+The launcher contains the same four application files as the Live ZIP. It opens them in a private session folder, starts your installed Python and removes those session files on exit. It does not install Python, a driver or a background service. Compare each download with its matching `.sha256` file using `Get-FileHash`, `shasum -a 256` or `sha256sum`. A checksum is not a publisher signature.
+
+## pcap instructions
+
+**Windows:** the live edition uses Windows Packet Monitor and a separate helper for one login. Start the app as a normal user. The helper checks for a supported local client and signed Python installation. The preflight does not request elevation or capture traffic.
+
+**macOS / Linux:** the live edition needs an already authorized [Wireshark dumpcap](https://wiki.wireshark.org/CaptureSetup/CapturePrivileges), `lsof`, and a client process owning a supported local IPv4 TCP connection. Do not run Companion as root. These platforms have synthetic transport tests, not verified live game logins. A generic compatibility host, a shared socket or cloud streaming may prevent capture. Use an exported JSON instead if the client cannot be identified.
+
+## related projects
+
+- [P5X-Simulator](https://p5x-simulator.com/) — import, search and compare builds.
+- [Reliquary Archiver](https://github.com/IceDynamix/reliquary-archiver) — inspiration for the login-to-optimizer workflow. The tools use different data formats.
+
+## disclaimer
+
+Unofficial and unaffiliated. Live capture may violate game rules and put your account at risk. Use the offline edition if you do not want to capture traffic. This tool does not change game memory, send game commands or equip cards. Do not publish inventories, captures or protected files. When reporting an issue, include only the tool version, operating system and a sanitized error message.

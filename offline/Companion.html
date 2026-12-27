@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; connect-src 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>P5X Companion · Offline inventory</title>
+<title>Companion · Offline inventory</title>
 <style>
 :root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#15151a;color:#f6f3ef;--red:#ff6b72;--dim:#b5b4bf;--rule:#383842}
 *{box-sizing:border-box}
@@ -35,7 +35,7 @@ td:first-child{min-width:9em}
 </head>
 <body>
 <main>
-<header><span>P5X</span> COMPANION / OFFLINE</header>
+<header><span>CARDS</span> COMPANION / OFFLINE</header>
 <h1>Revelation Cards</h1>
 <p>Open a saved inventory or local card snapshot (JSON). Inspect individual cards and export the full list to the simulator. Nothing leaves this browser.</p>
 <input type="file" id="file" accept=".json,application/json" aria-label="Choose inventory or snapshot">
@@ -47,7 +47,7 @@ td:first-child{min-width:9em}
 <button id="sets">Save Simulator-sets.json</button>
 </div>
 <p id="tips"></p>
-<p>Use <b>Cards → Open inventory</b> in P5X Simulator. Set names marked “?” need review there. Equipment links aren't proof of a complete roster or final character stats.</p>
+<p>Use <b>Cards → Open inventory</b> in <a href="https://p5x-simulator.com/" target="_blank" rel="noreferrer noopener" style="color:inherit">P5X-Simulator</a>. Set names marked “?” need review there. Equipment links aren't proof of a complete roster or final character stats.</p>
 <div class="bar">
 <input type="search" id="query" placeholder="Set, stat, wearer or code" aria-label="Search cards">
 <select id="slot" aria-label="Slot"><option value="">All slots</option><option>Space</option><option>Sun</option><option>Moon</option><option>Star</option><option>Sky</option></select>

@@ -291,20 +291,20 @@ try {
 } finally {$lock.Dispose()}
 """
 MESSAGES={
-    'starting':'Checking P5X and Windows Packet Monitor...',
+    'starting':'Checking the client and Windows Packet Monitor...',
     'ready':'READY: Return to title, then sign in again in this same client.',
     'checking':'Checking the in-game connection. Stay signed in for now.',
-    'waiting-login':'READY: Sign in at the title screen in this same client.',
+    'waiting-login':'READY: Log in to the game in this client.',
     'waiting-bulk':'Waiting for the incoming game data...',
     'receiving':'Receiving the login. Please stay in game.',
     'validating':'Checking for a complete card list...'}
 FAIL={
-    41:'The reader changed; no capture started.',42:'Use a signed Python.org Windows installation.',
-    43:'Open one P5X PC client before starting a capture.',44:'The Windows approval prompt was cancelled or failed.',
+    41:'The reader changed; no capture started.',42:'Use a signed 64-bit Python 3.14 installation from python.org.',
+    43:'Open one PC client before starting a capture.',44:'The Windows approval prompt was cancelled or failed.',
     'not-ingame':'No open in-game connection. Use title mode if you are signed out.',
     'not-at-title':'Already connected. Use in-game mode, or return to the title screen first.',
-    'wrong game client':'This client path is not the supported P5XGOOGLE_EN PC build.',
-    'client':'P5X is unavailable.', 'no-baseline':'No traffic was verified. No file was captured.',
+    'wrong game client':'This is not the supported PC client.',
+    'client':'The client is unavailable.', 'no-baseline':'No traffic was verified. No file was captured.',
     'stopped':'Capture stopped or game closed.', 'timed-out':'Stopped after waiting for a login.',
     'ambiguous':'More than one eligible channel. Wait for the main screen and try in-game mode.',
     'incomplete':'The monitor reported a gap or truncation. No partial inventory was exported.',
@@ -354,7 +354,7 @@ def capture(mode,log,cancel,check_only=False):
             except subprocess.TimeoutExpired:pass
 
 def wait_for_client(log,cancel,probe=None):
-    """Bounded local process-name check; no monitor or elevated process until P5X is open."""
+    """Bounded local process-name check; no monitor or elevated process until the game is open."""
     def installed():
         if sys.platform!='win32':return bool(unix['clients']())
         cmd=Path(os.environ['SystemRoot'])/'System32'/'tasklist.exe'
@@ -362,14 +362,14 @@ def wait_for_client(log,cancel,probe=None):
                          timeout=8,creationflags=subprocess.CREATE_NO_WINDOW,check=True)
         return any(x.lower().startswith(b'"p5x.exe",') for x in r.stdout.splitlines())
     test=probe or installed
-    log('Waiting up to 5 minutes for P5X. Open the PC client and stay at the title screen.')
+    log('Waiting up to 5 minutes for the game. Open the PC client and stay at the title screen.')
     until=time.monotonic()+300
     while time.monotonic()<until and not cancel.is_set():
         if test():
             ensure(not cancel.is_set(),'Cancelled.')
             return 'title'
         cancel.wait(1.2)
-    raise ValueError('Cancelled.' if cancel.is_set() else 'P5X did not open within five minutes.')
+    raise ValueError('Cancelled.' if cancel.is_set() else 'The game did not open within five minutes.')
 
 def execute(opt,log,cancel):
     if opt.capture:
@@ -383,7 +383,7 @@ def execute(opt,log,cancel):
     folder,note=write_exports(raw,Path(opt.out),opt.formats,opt.candidates)
     log(f"{note['cards']:,} cards | {note['wearers']} wearers | {note['simulatorRows']} eligible simulator rows")
     if 'inventory' in opt.formats:
-        log(f"Inventory ready: {note['cards']:,} cards. Link "+str(paired_inventory(folder)))
+        log(f"Archive ready: {note['cards']:,} cards. Link "+str(paired_inventory(folder)))
     return folder
 
 def open_folder(folder):
@@ -394,19 +394,19 @@ def open_folder(folder):
 
 def default_sample():
     return None
-def gui():
+def gui(out=None):
     import tkinter as tk
     from tkinter import ttk,filedialog
     win=tk.Tk(); win.title('P5X Companion'); win.geometry('725x635');win.minsize(660,615)
     top=tk.Frame(win,bg='#242229');top.pack(fill='x')
-    tk.Label(top,text='P5X    /    Inventory companion',bg='#242229',fg='white',font=('Segoe UI',16,'bold'),pady=13,padx=21).pack(anchor='w')
+    tk.Label(top,text='Companion    /    Card inventory',bg='#242229',fg='white',font=('Segoe UI',16,'bold'),pady=13,padx=21).pack(anchor='w')
     frame=ttk.Frame(win,padding=(23,13));frame.pack(fill='both',expand=True)
     def heading(t):ttk.Label(frame,text=t,font=('Segoe UI',11,'bold')).pack(anchor='w',pady=(8,4))
     def line():
         r=ttk.Frame(frame);r.pack(fill='x',pady=4);return r
     heading('1   Source')
     row=line();mode=tk.StringVar(value='file');src=tk.StringVar(value=str(default_sample() or ''))
-    output=tk.StringVar(value=str(ROOT/'Exports'))
+    output=tk.StringVar(value=str(out or ROOT/'Exports'))
     for val,name in [('file','Saved sample / JSON'),('ingame','Signed in now'),('title','At title screen'),('launch','Wait for launch')]:
         ttk.Radiobutton(row,text=name,variable=mode,value=val).pack(side='left',padx=(0,20))
     row=line()
@@ -417,10 +417,10 @@ def gui():
     ttk.Button(row,text='Browse...',command=select).pack(side='right',padx=(10,0))
     helptext=tk.StringVar()
     def explain(*args):
-        warning='Account risk: SEGA lists external tools and data mining as unauthorized. ' if mode.get()!='file' else ''
+        warning='Unofficial tool. Live capture may put your account at risk. ' if mode.get()!='file' else ''
         helptext.set(warning+{'file':'Offline replay. No login, network or administrator rights needed.',
         'ingame':'One login only. Wait for READY, then return to title and sign in.',
-        'launch':'Click Start export first. Open P5X within five minutes. Wait for READY at the title screen.',
+        'launch':'Click Start export first. Open the game within five minutes. Wait for READY at the title screen.',
         'title':'Stay at the title screen. Wait for READY before signing in.'}[mode.get()])
     mode.trace_add('write',explain);explain()
     ttk.Label(frame,textvariable=helptext,foreground='#55555d',wraplength=620).pack(anchor='w')
@@ -458,7 +458,7 @@ def gui():
                 last[0]=data;show.config(state='normal');status_line.config(fg='#146247')
                 if (data/'Inventory.json').is_file() and paired_inventory(data).is_file():
                     link.config(state='normal');copy.config(state='normal')
-                    status.set('Inventory ready. Link this file once, then use Live import to review new logins.')
+                    status.set('Archive ready. Link this file once, then use Live import to review new logins.')
                     location.set(str(paired_inventory(data)))
             else:
                 status.set('Not exported: '+data);status_line.config(fg='#9a1b35')
@@ -521,7 +521,7 @@ def main():
     elif opt.input or opt.capture:
         print('Saved:',execute(opt,lambda x:print(x,flush=True),threading.Event()))
     else:
-        try:gui()
+        try:gui(opt.out)
         except ImportError as e:
             raise ValueError('Tk is missing. Use --help for CLI usage or install Python with Tk.') from e
 if __name__=='__main__':

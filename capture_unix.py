@@ -1,4 +1,4 @@
-"""Experimental macOS / Linux transport for one local P5X login.
+"""Experimental macOS / Linux transport for one local client login.
 
 No capture file, shell, external listener or administrator prompt. Require an
 identifiable game process owned by this user and a single socket owned by that
@@ -65,7 +65,7 @@ def identity(pid):
     fields = result.split(None, 6)
     require(len(fields) == 7 and fields[0] == str(os.getuid()) and
             fields[-1].replace('\\','/').split('/')[-1].casefold() in GAME_NAMES,
-            'The local P5X process could not be verified.')
+            'The local game process could not be verified.')
     return result
 
 
@@ -249,13 +249,13 @@ def capture(mode, log, cancel, parse, check_only=False):
     if check_only:
         return True
     games = clients()
-    require(len(games) == 1, 'Expected one local P5X process. A generic Wine host or remote stream is unsupported.')
+    require(len(games) == 1, 'Expected one local game process. A generic Wine host or remote stream is unsupported.')
     pid = games[0]
     original = identity(pid)
     current = lambda: channels(pid, original)
     initial = current()
     require(bool(initial) == (mode == 'ingame'), 'Choose the mode matching the game: title screen or signed in.')
-    log('READY: Return to title and sign in again.' if initial else 'READY: Sign in now.')
+    log('READY: Return to title and sign in again.' if initial else 'READY: Log in to the game in this client.')
     deadline = time.monotonic()+300
     tried = set(initial)
     while time.monotonic() < deadline and not cancel.is_set() and len(tried) < 9:
@@ -267,4 +267,4 @@ def capture(mode, log, cancel, parse, check_only=False):
             if doc is not None:
                 return doc
         cancel.wait(0.075)
-    raise ValueError('Stopped or timed out waiting for an identifiable P5X game login.')
+    raise ValueError('Stopped or timed out waiting for an identifiable game login.')

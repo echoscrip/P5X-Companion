@@ -19,3 +19,26 @@ jobs:
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} -I -S -B test_companion.py
       - name: Build and check both download allowlists
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} -I -S -B package.py
+      - name: Build and compare the Windows launcher twice
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -I -S -B build_windows.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $app = 'dist/p5x-companion-pktmon-x64.exe'
+          $first = (Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash
+          python -I -S -B build_windows.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash -ne $first) { throw 'Launcher changed' }
+          $bins = [Reflection.Assembly]::LoadFile((Resolve-Path -LiteralPath $app).Path)
+          $names = $bins.GetManifestResourceNames()
+          if ($names.Count -ne 4) { throw 'Unexpected packaged files' }
+          foreach ($path in @('companion.py','reader.py','catalog.json','Browse.html')) {
+            $stream = $bins.GetManifestResourceStream($path)
+            if (!$stream) { throw "Missing $path" }
+            try {
+              if ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash -LiteralPath $path).Hash) {
+                throw "Incorrect resource: $path"
+              }
+            } finally { $stream.Dispose() }
+          }
