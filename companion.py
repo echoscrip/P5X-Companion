@@ -27,7 +27,7 @@ def paired_inventory(snapshot):
     return snapshot.parent/'Companion latest'/'Inventory.json'
 
 READER=ROOT/'reader.py'
-SHA='0B21A000CCBEB157F24B5A8FD14EAF9A9B6BCCF956160DDBC22195EB25DFFC0A'
+SHA='A4B8C7BA55B1115C685FA76A1114A13B0A8B0461D29474CCBD0DFDE6934CC8DE'
 def ensure(ok,error):
     if not ok: raise ValueError(error)
 def read_checked(path,limit):
@@ -54,6 +54,33 @@ def keyinfo(id):
 def setinfo(id):
     return CAT['sets'].get(str(id),{'name':None,'match':'unmapped'})
 
+def rank_fields(row,code,template):
+    # Optional v2 extension. An explicit zero is meaningful; absence is not.
+    out={}
+    if 'owned' in row:
+        ensure(type(row['owned']) is bool,'Invalid ownership indicator.')
+        out['owned']=row['owned']
+    if row.get('awareness') is not None:
+        a=row['awareness']
+        ensure(type(a) is int and 0<=a<=6,'Invalid Awareness.')
+        out['awareness']=a
+    if template is not None:
+        base=210000+((code-1000)//10)*100+(code%10-1)*10
+        variant=template-base
+        if variant in (3,4):
+            out['weaponStars']=variant+1
+    if row.get('weaponStars') is not None:
+        ensure(type(row['weaponStars']) is int and row['weaponStars']==out.get('weaponStars'),
+               'Weapon rarity disagrees with template.')
+    if row.get('weaponRefine') is not None:
+        rank=row['weaponRefine']
+        ensure('weaponStars' in out and type(rank) is int and 0<=rank<=6,'Invalid weapon refinement.')
+        out['weaponRefine']=rank
+    return out
+
+def profiles(people):
+    return {str(r['code']):rank_fields(r,r['code'],r.get('otherEquipmentTemplate')) for r in people}
+
 def read_input(path):
     raw=read_checked(path,24000000)
     if path.suffix.lower()=='.dpapi':
@@ -62,6 +89,7 @@ def read_input(path):
     j=json.loads(raw)
     ensure(isinstance(j,dict),'Expected a local inventory or protected sample.')
     version=j.get('format')
+    people=[]
     if version=='p5x-local-card-snapshot/1':
         other={str(r['character_code']):r['other_equipment_template_if_seen'] for r in j.get('equipped_characters',[]) if r.get('other_equipment_template_if_seen')}
     elif version=='p5x-inventory' and j.get('version')==2:
@@ -71,6 +99,7 @@ def read_input(path):
         for r in people:
             code=r['code']
             ensure(type(code) is int and 1000<=code<2000 and code not in expected,'Duplicate or invalid wearer code.')
+            ensure(not r.get('characterId') or r['characterId']==keyinfo(code)['characterId'],'Character and equipment IDs disagree.')
             expected[code]={}
         for row in j['cards']:
             code=row['equipped_character_code']
@@ -89,7 +118,7 @@ def read_input(path):
         ensure(all(r['slotKeys']==expected[r['code']] for r in people),'Wearer references disagree.')
         other={str(r['code']):r['otherEquipmentTemplate'] for r in people if r.get('otherEquipmentTemplate')}
     else:raise ValueError('Not an inventory JSON. Do not select a rotation or simulator patch.')
-    return {'cards':j['cards'],'other':other,'group_bytes':0}
+    return {'cards':j['cards'],'other':other,'profiles':profiles(people),'group_bytes':0}
 
 def clean_stat(z,sub):
     k=z['stat_code']; v=z['raw_f32']
@@ -143,7 +172,12 @@ def build(data,allow_candidates=False):
             ensure(r['slot'] not in worn[owner],'Two cards on the same wearer and slot.')
             worn[owner][r['slot']]=r
     party=[]; roster=[]; reasons=Counter()
-    for code in sorted(set(worn)|set(other)):
+    entries=data.get('profiles',{})
+    ensure(isinstance(entries,dict) and len(entries)<=1000,'Invalid character profiles.')
+    for k,row in entries.items():
+        ensure(isinstance(k,str) and re.fullmatch('1[0-9]{3}',k) and isinstance(row,dict),'Invalid profile.')
+    for code in sorted(set(worn)|set(other)|set(map(int,entries))):
+        ranks=rank_fields(entries.get(str(code),{}),code,other.get(code))
         gear=worn.get(code,{})
         person=keyinfo(code); char=person['characterId']
         sets=Counter(r['set_code'] for t,r in gear.items() if t!='Space')
@@ -156,7 +190,7 @@ def build(data,allow_candidates=False):
             for v in card['main_stats']+card['substats']:
                 k=v['stat_code']; sums[STATS[k]]+=v['raw_f32']*(1 if k in FLAT else 100)
         maybe=any(row['set_match']=='candidate' for row in gear.values())
-        if not gear:reason='other equipment only'
+        if not gear:reason='other equipment only' if code in other else 'no equipped cards'
         elif not char:reason='not in the target simulator catalog'
         elif len(gear)!=5 or not full:reason='incomplete or mixed set'
         elif not a or not b:reason='unmapped set'
@@ -165,13 +199,15 @@ def build(data,allow_candidates=False):
             reason='included'
             party.append({'characterId':char,'revelationSetName':a,'spaceCardName':b})
         reasons[reason]+=1
-        roster.append({'code':code,'name':person['name'],'baseAlias':person['alias'],'characterId':char,
+        roster.append({**ranks,'code':code,'name':person['name'],'baseAlias':person['alias'],'characterId':char,
                        'slotKeys':{slot:gear[slot]['card_key'] for slot in SLOTS if slot in gear},
                        'otherEquipmentTemplate':other.get(code),'fourPieceSet':a,'spaceCard':b,'candidateSet':maybe,'listedSynergy':bool(a and a in CAT['activePairs'].get(b,[])),
                        'cardBonuses':{k:round(v,4) for k,v in sorted(sums.items())},
                        'simulator':reason})
     ensure(len({r['characterId'] for r in party})==len(party),'Ambiguous simulator character IDs.')
     note={'cards':len(cards),'equipped':sum(bool(r['equipped_character_code']) for r in cards),
+          'equippedFiveStarRanks':sum(x.get('weaponStars')==5 and 'weaponRefine' in x for x in roster),
+          'knownAwareness':sum('awareness' in x for x in roster),
           'wearers':len(worn),'otherEquipmentOnly':len(set(other)-set(worn)),
           'namedEquipmentReferences':sum(bool(x['name']) for x in roster),
           'unmappedWearers':sum(not x['name'] for x in roster if x['slotKeys']),
@@ -197,7 +233,7 @@ def table_files(doc):
     statcols=list(STATS.values())
     def member(r):
         return {**r,**r['slotKeys'],**{'card_'+k:v for k,v in r['cardBonuses'].items()}}
-    cols=['code','name','characterId','baseAlias','fourPieceSet','spaceCard','candidateSet','listedSynergy','otherEquipmentTemplate',
+    cols=['code','name','characterId','baseAlias','owned','awareness','weaponStars','weaponRefine','fourPieceSet','spaceCard','candidateSet','listedSynergy','otherEquipmentTemplate',
           'simulator',*SLOTS,*['card_'+k for k in statcols]]
     yield 'Characters.csv',csv_out((member(r) for r in doc['characters']),cols)
     def card(r):
@@ -253,7 +289,7 @@ def write_exports(data,parent,choices,allow_candidates=False):
         pack['Inventory.html']=template.replace('/*SNAPSHOT*/null',blob).encode('utf-8')
     if 'csv' in choices:pack.update(table_files(inv))
     if 'protected' in choices:
-        safe={'cards':inv['cards'],'other':{str(r['code']):r['otherEquipmentTemplate'] for r in inv['characters'] if r['otherEquipmentTemplate']},'group_bytes':0}
+        safe={'cards':inv['cards'],'profiles':profiles(inv['characters']),'other':{str(r['code']):r['otherEquipmentTemplate'] for r in inv['characters'] if r['otherEquipmentTemplate']},'group_bytes':0}
         pack['Inventory.dpapi']=core['seal_snapshot'](safe)
     report={'counts':note,'outputs':list(pack),'optimizer':'Open Simulator-sets*.json as a stats file in a compatible party. Only the named sets are patched. For full builds open Inventory.json in Revelation Cards on supported simulator versions.',
             'exclusions':[{'code':r['code'],'name':r['name'],'reason':r['simulator']} for r in inv['characters'] if r['simulator']!='included'],

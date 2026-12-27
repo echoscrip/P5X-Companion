@@ -121,7 +121,7 @@ function convert(doc) {
   }
   const links = snapshot ? doc.equipped_characters ?? [] : doc.characters;
   check(Array.isArray(links) && links.length <= 1000, 'Invalid equipment list.');
-  const seen = new Set();
+  const seen = new Set(), profiles = new Map();
   for (const row of links) {
     const code = snapshot ? row.character_code : row.code;
     check(integer(code, 1000, 1999) && !seen.has(code), 'Invalid or duplicate wearer.');
@@ -132,17 +132,37 @@ function convert(doc) {
         Object.values(gear).every(c => row.slotKeys[c.slot] === c.card_key), 'Wearer and card references disagree.');
     }
     const item = snapshot ? row.other_equipment_template_if_seen : row.otherEquipmentTemplate;
-    if (item == null) continue;
     const base = 210000 + Math.floor((code - 1000) / 10) * 100 + (code % 10 - 1) * 10;
-    check(integer(item, base + 1, base + 5), 'Invalid equipment link.');
-    other.set(code, item);
+    const ranks = {};
+    if (item != null) {
+      check(integer(item, base + 1, base + 5), 'Invalid equipment link.');
+      other.set(code, item);
+      if ([3,4].includes(item - base)) ranks.weaponStars = item - base + 1;
+    }
+    if (!snapshot) {
+      check(!row.characterId || row.characterId === catalog.characters[code]?.characterId, 'Character and equipment IDs disagree.');
+      if (row.owned !== undefined) {
+        check(typeof row.owned === 'boolean', 'Invalid ownership indicator.');
+        ranks.owned = row.owned;
+      }
+      if (row.awareness != null) {
+        check(integer(row.awareness, 0, 6), 'Invalid Awareness.');
+        ranks.awareness = row.awareness;
+      }
+      check(row.weaponStars == null || row.weaponStars === ranks.weaponStars, 'Weapon rarity disagrees with template.');
+      if (row.weaponRefine != null) {
+        check(ranks.weaponStars && integer(row.weaponRefine, 0, 6), 'Invalid weapon refinement.');
+        ranks.weaponRefine = row.weaponRefine;
+      }
+    }
+    profiles.set(code, ranks);
   }
-  for (const code of [...new Set([...equipped.keys(), ...other.keys()])].sort((a,b) => a - b)) {
+  for (const code of [...new Set([...equipped.keys(), ...profiles.keys()])].sort((a,b) => a - b)) {
     check(snapshot || seen.has(code), 'Missing wearer reference.');
     const gear = equipped.get(code) ?? {}, person = catalog.characters[code];
     const characterId = person?.characterId ?? null;
     const slotKeys = Object.fromEntries(Object.values(gear).map(c => [c.slot, c.card_key]));
-    characters.push({code, name:person?.name ?? null, characterId, slotKeys, otherEquipmentTemplate:other.get(code) ?? null});
+    characters.push({...profiles.get(code), code, name:person?.name ?? null, characterId, slotKeys, otherEquipmentTemplate:other.get(code) ?? null});
     if (characterId && slots.every(s => gear[s]?.set_match === 'catalog') &&
         slots.slice(1).every(s => gear[s].set_code === gear.Sun.set_code)) {
       party.push({characterId, revelationSetName:gear.Sun.set_name, spaceCardName:gear.Space.set_name});

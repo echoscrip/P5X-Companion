@@ -191,7 +191,8 @@ def corroborate(buf,cut):
     # A partial, separate equipment block immediately upstream contains matching wearer codes.
     # Keep only validated template/owner relations. It is NOT a character or weapon census.
     matched={}
-    count=0
+    ranks={}
+    conflicts=set()
     for m in re.compile(rb'\x0a(?=[\x20-\x7f]\x08)').finditer(buf,0,cut):
         try:
             f,w,lim,j=one(buf,m.start(),cut)
@@ -202,21 +203,30 @@ def corroborate(buf,cut):
             if not 200000<=typ<220000:continue
             item=fields(buf,*row[9][2])
             if shape(item)!=ATTACHMENT:continue
-            owner=scalar(item)[9]
+            detail=scalar(item)
+            owner=detail[9]
             if not owner:continue
             if not 1000<=owner<2000:continue
             expected=210000+((owner-1000)//10)*100+((owner%10)-1)*10
             if 1<=typ-expected<=5:
-                count+=1
+                # Keep only a single equipped item per character. Do not let
+                # a duplicate or unsupported variant invent a rank.
+                if owner in matched:conflicts.add(owner)
                 matched[owner]=typ
+                if typ-expected in (3,4) and 0<=detail[4]<=6:
+                    ranks[owner]={'weaponRefine':detail[4]}
         except ValueError:continue
-    return matched,count
+    for owner in conflicts:
+        matched.pop(owner,None)
+        ranks.pop(owner,None)
+    return matched,ranks
 
 
 def read_parts(chunks):
     buf,offset,lim,items=find_group(chunks)
-    other,_=corroborate(buf,offset)
-    return {'cards':items, 'other':{str(k):v for k,v in other.items()},'group_bytes':lim[1]-lim[0]}
+    other,ranks=corroborate(buf,offset)
+    return {'cards':items,'other':{str(k):v for k,v in other.items()},
+            'profiles':{str(k):v for k,v in ranks.items()},'group_bytes':lim[1]-lim[0]}
 
 def load_protected(raw):
     buf=unseal(raw)

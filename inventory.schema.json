@@ -96,6 +96,7 @@
     },
     "character": {
       "type": "object",
+      "dependentRequired": {"weaponRefine": ["weaponStars", "otherEquipmentTemplate"], "weaponStars": ["otherEquipmentTemplate"]},
       "required": [
         "code",
         "name",
@@ -141,6 +142,24 @@
             "type": "string",
             "pattern": "^rc_[0-9a-f]{24}$"
           }
+        },
+        "owned": {
+          "type": "boolean",
+          "description": "Explicit roster membership, not inferred from a weapon."
+        },
+        "awareness": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "weaponStars": {
+          "enum": [4, 5]
+        },
+        "weaponRefine": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "Equipped weapon only. Only 5-star templates can fill simulator refine."
         },
         "otherEquipmentTemplate": {
           "type": [
