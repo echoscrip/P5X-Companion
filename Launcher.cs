@@ -9,8 +9,8 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("P5X Companion")]
-[assembly: AssemblyDescription("Local inventory exporter for P5X-Simulator")]
-[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyDescription("Local inventory JSON exporter")]
+[assembly: AssemblyVersion("0.6.0.0")]
 
 internal static class Companion {
     static readonly string[] Files = {"companion.py", "reader.py", "catalog.json", "Browse.html"};

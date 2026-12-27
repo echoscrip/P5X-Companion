@@ -81,6 +81,37 @@ def rank_fields(row,code,template):
 def profiles(people):
     return {str(r['code']):rank_fields(r,r['code'],r.get('otherEquipmentTemplate')) for r in people}
 
+def weapon_list(people):
+    return [{'template_code':r['otherEquipmentTemplate'],'equipped_character_code':r['code'],
+             'stars':r['weaponStars'],'refinement':r.get('weaponRefine')}
+            for r in people if 'weaponStars' in r]
+
+def attach_weapons(people,weapons):
+    # A third-party writer can omit the legacy mirrors. If both views exist they must agree.
+    ensure(isinstance(weapons,list) and len(weapons)<=len(people),'Invalid equipped weapon list.')
+    by_code={r['code']:r for r in people}
+    linked=set()
+    for w in weapons:
+        ensure(isinstance(w,dict),'Invalid equipped weapon.')
+        code=w.get('equipped_character_code')
+        ensure(type(code) is int and code in by_code and code not in linked,'Missing or duplicate weapon wearer.')
+        linked.add(code)
+        row=by_code[code]
+        template=w.get('template_code')
+        stars=w.get('stars')
+        rank=w.get('refinement')
+        ensure(type(template) is int and type(stars) is int and stars in (4,5) and
+               'refinement' in w and (rank is None or type(rank) is int and 0<=rank<=6),
+               'Invalid equipped weapon.')
+        for field,value in [('otherEquipmentTemplate',template),('weaponStars',stars),('weaponRefine',rank)]:
+            if field in row:
+                ensure(type(row[field]) is type(value) and row[field]==value,'Equipped weapon fields disagree.')
+            elif value is not None:
+                row[field]=value
+    for code,row in by_code.items():
+        fields=rank_fields(row,code,row.get('otherEquipmentTemplate'))
+        ensure(('weaponStars' in fields)==(code in linked),'Incomplete equipped weapon list.')
+
 def read_input(path):
     raw=read_checked(path,24000000)
     if path.suffix.lower()=='.dpapi':
@@ -101,6 +132,9 @@ def read_input(path):
             ensure(type(code) is int and 1000<=code<2000 and code not in expected,'Duplicate or invalid wearer code.')
             ensure(not r.get('characterId') or r['characterId']==keyinfo(code)['characterId'],'Character and equipment IDs disagree.')
             expected[code]={}
+            ensure(r.get('otherEquipmentTemplate') is None or type(r['otherEquipmentTemplate']) is int,'Invalid equipment link.')
+        if 'weapons' in j:
+            attach_weapons(people,j['weapons'])
         for row in j['cards']:
             code=row['equipped_character_code']
             if code is not None:
@@ -213,11 +247,11 @@ def build(data,allow_candidates=False):
           'unmappedWearers':sum(not x['name'] for x in roster if x['slotKeys']),
           'sets':len({r['set_code'] for r in cards}),'setConfidence':dict(Counter(x['match'] for x in [setinfo(n) for n in sorted({r['set_code'] for r in cards})])),
           'simulatorRows':len(party),'simulatorReasons':dict(reasons)}
-    public={'format':'p5x-inventory','version':2,'scope':'single card list with available roster and equipment evidence',
-            'coverage':{'completeRosterVerified':False,'characterTotalsVerified':False,
+    public={'format':'p5x-inventory','version':2,'source':'P5X-Companion','scope':'single card list with available roster and equipment evidence',
+            'coverage':{'completeRosterVerified':False,'characterTotalsVerified':False,'equippedWeaponsOnly':True,
                         'includesCandidateSetsInPatch':allow_candidates},
             'units':'Percent stats use percentage points; raw_f32 holds the original fraction. cardBonuses are sums of card lines, not final stats or set effects.',
-            'summary':note, 'characters':roster,'cards':cards}
+            'summary':note, 'characters':roster,'weapons':weapon_list(roster),'cards':cards}
     # The engine interprets the presence of party without a scenario schema as a partial stats import.
     # Never pass card bonuses, inferred Awareness, weapon refines or zero fillers as character stats.
     return public, {'party':party}
@@ -467,7 +501,7 @@ def gui(out=None):
     ttk.Label(frame,textvariable=helptext,foreground='#55555d',wraplength=620).pack(anchor='w')
     heading('2   Outputs')
     fmt={}
-    for n,(k,label) in enumerate([('simulator','Simulator · equipped sets only'),('inventory','Inventory JSON · full card search'),('web','Offline browser viewer'),('csv','Cards, wearers and sets CSV'),('protected','Windows-protected inventory copy')]):
+    for n,(k,label) in enumerate([('simulator','Simulator · equipped sets only'),('inventory','Inventory JSON · cards, roster, gear'),('web','Offline browser viewer'),('csv','Cards, wearers and sets CSV'),('protected','Windows-protected inventory copy')]):
         if k not in FORMATS:continue
         if n%2==0:row=line()
         fmt[k]=tk.BooleanVar(value=k in DEFAULT_FORMATS)

@@ -103,6 +103,9 @@ class CompanionTests(unittest.TestCase):
         self.assertEqual(len(patch['party']),1)
         self.assertFalse(doc['coverage']['completeRosterVerified'])
         self.assertFalse(doc['coverage']['characterTotalsVerified'])
+        self.assertEqual(doc['weapons'],[])
+        self.assertEqual(doc['source'],'P5X-Companion')
+        self.assertTrue(doc['coverage']['equippedWeaponsOnly'])
         for broken in (payload[:-1],payload+payload,bytes(4096),payload[:100],b'\x16\x03\x03'+bytes(4096)):
             with self.assertRaises(ValueError):
                 parse(broken)
@@ -158,6 +161,9 @@ class CompanionTests(unittest.TestCase):
         self.assertEqual(data['profiles']['1011'],{'owned':True,'awareness':0,'weaponRefine':6})
         self.assertEqual(data['profiles']['1021'],{'owned':True,'awareness':1,'weaponRefine':1})
         self.assertEqual(inv['characters'][1]['weaponStars'],4)
+        self.assertEqual(inv['weapons'],[
+            dict(equipped_character_code=1011,template_code=210104,stars=5,refinement=6),
+            dict(equipped_character_code=1021,template_code=210203,stars=4,refinement=1)])
         self.assertEqual(data['profiles']['1081'],{'owned':True})
         self.assertNotIn('otherEquipmentTemplate',data['profiles']['1031'])
         self.assertEqual(inv['characters'][2]['slotKeys'],{})

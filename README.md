@@ -1,10 +1,10 @@
 # p5x-companion
 
-Import **Revelation Cards, characters and equipped weapons** into [P5X-Simulator](https://p5x-simulator.com/?cards=1) from one login. Companion saves a local [`Inventory.json`](./inventory.schema.json) file. You don’t need screenshots or a separate scan for each card or character.
+Import **Revelation Cards, characters and equipped weapons** into [P5X-Simulator](https://p5x-simulator.com/?cards=1) from one login. Companion saves one local **Inventory.json** file. No screenshots or individual card scans. Other tools can read the same file with the [open JSON format and developer kit](#for-developers).
 
 | What Companion reads | What you can do in the simulator |
 | --- | --- |
-| **Revelation Cards** — sets, slots, levels, main stats, substats and who wears each card | Compare builds for one character or assign cards across a party. |
+| **Revelation Cards** — sets, slots, levels (+0 to +25), main stats, substats and who wears each card | Compare builds for one character or assign cards across a party. |
 | **Characters** — roster entries and Awareness (A0–A6), including characters without cards | Review supported characters in **Roster** and update **My Roster** or your current party. |
 | **Equipped weapons** — rarity (4★ or 5★) and refinement (R0–R6) when available | Autofill refinement from equipped 5★ weapons. A 4★ weapon is shown separately, never as a 5★ R0. |
 
@@ -49,7 +49,7 @@ Open a rotation, select one character or a party, and optionally preset sets or 
 
 ### files
 
-- **Inventory.json** is the full import. Inventory v2 keeps card keys and rolls alongside optional `owned`, `awareness`, `weaponStars` and `weaponRefine` fields. It does not infer final character stats.
+- **Inventory.json** contains `characters`, `weapons` and `cards`. A card’s `level` is its actual upgrade level, not the inferred number of upgrades on each substat. The file does not infer final character stats.
 - **Simulator-sets.json** changes only set names for eligible equipped builds. It does not import individual cards, characters or weapon ranks.
 - **Characters.csv** includes Awareness, equipped weapon rarity and refinement when you choose CSV export in the live edition. The live edition also offers an offline HTML viewer. [Mapping notes](https://github.com/echoscrip/P5X-Companion/blob/main/offline/README.md#reference-provenance).
 
@@ -92,6 +92,14 @@ python3 -I -S -B companion.py --input ./Inventory.json --out ./Exports --formats
 
 Choose either `--input` or `--capture`. With neither, the desktop app opens. The Windows launcher supports the GUI and `--preflight`; use the Live ZIP for the full CLI.
 
+## for developers
+
+Use the [JSON Schema](https://github.com/echoscrip/P5X-Companion/blob/main/interop/inventory.schema.json), [synthetic inventory](https://github.com/echoscrip/P5X-Companion/blob/main/interop/example.json) and [Python and JavaScript examples](https://github.com/echoscrip/P5X-Companion/tree/main/interop) without installing Companion or P5X-Simulator. [Download the developer kit](https://github.com/echoscrip/P5X-Companion/releases/latest/download/P5X-Inventory-Kit.zip).
+
+Both editions write UTF-8 `p5x-inventory` v2 JSON. Join `equipped_character_code` on a weapon or card to `characters[].code`. Use `card_key` for individual cards and `set_code` for sets, not display names. Existing v2 files still open. Re-export a saved file to add the top-level weapon list without another login. The [backward-compatible schema](https://github.com/echoscrip/P5X-Companion/blob/main/inventory.schema.json) also covers older files.
+
+Only the contents of [interop/](https://github.com/echoscrip/P5X-Companion/tree/main/interop) and the identical developer ZIP are [MIT-licensed](https://github.com/echoscrip/P5X-Companion/blob/main/interop/LICENSE). This does not license the rest of Companion or anyone’s inventory.
+
 ## build from source
 
 No pip packages are required.
@@ -101,7 +109,7 @@ python3 -I -S -B test_companion.py
 python3 -I -S -B package.py
 ```
 
-The two ZIPs and their SHA-256 files appear in `dist/`. On Windows with the Visual Studio .NET desktop build tools and .NET Framework 4.8, also run:
+The Live, offline and developer kit ZIPs and their SHA-256 files appear in `dist/`. With Node.js 18 or newer installed, run `python3 -I -S -B test_interop.py` after packaging to test both readers and the bundled offline converter. On Windows with the Visual Studio .NET desktop build tools and .NET Framework 4.8, also run:
 
 ```powershell
 py -3.14 -I -S -B build_windows.py

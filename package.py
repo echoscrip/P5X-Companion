@@ -6,6 +6,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / 'dist'
+KIT = ('LICENSE', 'README.md', 'inventory.schema.json', 'example.json', 'read.py', 'read.mjs')
 LIVE = ('P5X Companion.cmd', 'P5X Companion.command', 'companion.py', 'reader.py',
         'capture_unix.py', 'catalog.json', 'inventory.schema.json', 'Browse.html', 'README.md',
         'test_companion.py', 'docs/waiting.svg', 'docs/ready.svg')
@@ -44,6 +45,7 @@ def build():
     if hashlib.sha256(text('reader.py').encode()).hexdigest().upper() not in text('companion.py'):
         raise ValueError('Reader integrity check mismatch.')
     build_zip('P5X-Companion-Live.zip', {'P5X Companion/'+name:text(name) for name in LIVE})
+    build_zip('P5X-Inventory-Kit.zip', {'P5X Inventory Kit/'+name:text('interop/'+name) for name in KIT})
     data = json.loads(text('catalog.json'))
     public = {group:{k:{key:row[key] for key in keys} for k,row in data[group].items()}
               for group,keys in [('characters',('name','characterId')),('sets',('name','match'))]}

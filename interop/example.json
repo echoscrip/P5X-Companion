@@ -1,0 +1,92 @@
+{
+  "format": "p5x-inventory",
+  "version": 2,
+  "source": "synthetic-example",
+  "coverage": {
+    "completeRosterVerified": false,
+    "characterTotalsVerified": false,
+    "equippedWeaponsOnly": true,
+    "includesCandidateSetsInPatch": false
+  },
+  "characters": [
+    {
+      "owned": true,
+      "awareness": 2,
+      "weaponStars": 5,
+      "weaponRefine": 0,
+      "code": 1011,
+      "name": "Skull",
+      "characterId": "skull",
+      "slotKeys": {
+        "Sun": "rc_000000000000000000000001"
+      },
+      "otherEquipmentTemplate": 210104
+    },
+    {
+      "owned": true,
+      "awareness": 0,
+      "weaponStars": 4,
+      "code": 1021,
+      "name": "Mona",
+      "characterId": "mona",
+      "slotKeys": {},
+      "otherEquipmentTemplate": 210203
+    }
+  ],
+  "weapons": [
+    {
+      "template_code": 210104,
+      "equipped_character_code": 1011,
+      "stars": 5,
+      "refinement": 0
+    },
+    {
+      "template_code": 210203,
+      "equipped_character_code": 1021,
+      "stars": 4,
+      "refinement": null
+    }
+  ],
+  "cards": [
+    {
+      "card_key": "rc_000000000000000000000001",
+      "template_code": 220801,
+      "slot": "Sun",
+      "set_code": 2208,
+      "set_name": "Strife",
+      "set_match": "catalog",
+      "level": 25,
+      "equipped_character_code": 1011,
+      "wearer_name": "Skull",
+      "main_stats": [
+        {"stat_code": 242, "label": "HP", "raw_f32": 900, "value": 900, "unit": "flat"}
+      ],
+      "substats": [
+        {"stat_code": 371, "label": "Pierce Rate", "raw_f32": 0.0625, "value": 6.25, "unit": "percent", "upgrade_count_inferred": 2},
+        {"stat_code": 281, "label": "Crit Rate", "raw_f32": 0.045, "value": 4.5, "unit": "percent", "upgrade_count_inferred": 1},
+        {"stat_code": 291, "label": "Crit Mult.", "raw_f32": 0.09, "value": 9.0, "unit": "percent", "upgrade_count_inferred": 1},
+        {"stat_code": 341, "label": "Speed", "raw_f32": 3, "value": 3, "unit": "flat", "upgrade_count_inferred": 0}
+      ]
+    },
+    {
+      "card_key": "rc_000000000000000000000002",
+      "template_code": 231901,
+      "slot": "Space",
+      "set_code": 2319,
+      "set_name": "Nativity",
+      "set_match": "catalog",
+      "level": 0,
+      "equipped_character_code": null,
+      "wearer_name": null,
+      "main_stats": [
+        {"stat_code": 262, "label": "ATK", "raw_f32": 12, "value": 12, "unit": "flat"},
+        {"stat_code": 272, "label": "DEF", "raw_f32": 8, "value": 8, "unit": "flat"}
+      ],
+      "substats": [
+        {"stat_code": 243, "label": "HP %", "raw_f32": 0.03, "value": 3.0, "unit": "percent", "upgrade_count_inferred": 0},
+        {"stat_code": 263, "label": "ATK %", "raw_f32": 0.025, "value": 2.5, "unit": "percent", "upgrade_count_inferred": 0},
+        {"stat_code": 341, "label": "Speed", "raw_f32": 1, "value": 1, "unit": "flat", "upgrade_count_inferred": 0}
+      ]
+    }
+  ]
+}

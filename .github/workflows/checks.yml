@@ -17,8 +17,10 @@ jobs:
           persist-credentials: false
       - name: Check parser, transports and export
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} -I -S -B test_companion.py
-      - name: Build and check both download allowlists
+      - name: Build and check download allowlists
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} -I -S -B package.py
+      - name: Check the portable kit and offline browser export
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} -I -S -B test_interop.py
       - name: Build and compare the Windows launcher twice
         if: runner.os == 'Windows'
         shell: pwsh
