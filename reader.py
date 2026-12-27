@@ -222,9 +222,63 @@ def corroborate(buf,cut):
     return matched,ranks
 
 
+def roster_rows(buf,left,right):
+    # Only the character table, never a reference in a reward list or an
+    # equipment record. Validate the row independently of the number owned.
+    result={}
+    while left<right:
+        tag,wire,span,left=one(buf,left,right)
+        if tag!=1:continue
+        check(wire==2 and len(result)<1000,'Invalid roster entry')
+        row=fields(buf,*span)
+        # Card/weapon owners may have no matching row. Missing is not A0.
+        values={}
+        for k,w,value in row:
+            if k not in (2,3,4,5,9,13):continue
+            check(k not in values and w==(2 if k==9 else 0),'Ambiguous roster field')
+            values[k]=value
+        check(all(k in values for k in (2,3,4,5,9)),'Incomplete character row')
+        code=values[2]
+        check(1000<=code<2000 and code not in result,'Invalid or duplicate character')
+        check(1<=values[3]<=100 and values[4] in (5,6) and values[5]<=10,
+              'Unrecognized character progression')
+        check(values[9][0]<values[9][1],'Missing skill group')
+        check(13 not in values or values[13]<=6,'Invalid Awareness')
+        result[code]=values.get(13)
+    return result
+
+
+def observed_roster(buf,pos):
+    # The validated card group is field 7. Follow the inventory terminator
+    # to the next message boundary; do not search arbitrary bytes for a rank.
+    end=len(buf)
+    found=None
+    try:
+        for expected in (8,9,10,11):
+            k,w,_,pos=one(buf,pos,end)
+            if k!=expected or w!=2:return {}
+        while pos<end:
+            if pos+8>end:return {}
+            size,kind=struct.unpack_from('>II',buf,pos)
+            if size<8 or size>end-pos or not 1<=kind<=65535:return {}
+            if kind==4102:
+                if found is not None:return {}
+                found=roster_rows(buf,pos+8,pos+size)
+            pos+=size
+    except ValueError:
+        # An older snapshot can end before this optional table. Preserve its
+        # validated cards and independent weapon evidence, not a partial roster.
+        return {}
+    return found or {}
+
+
 def read_parts(chunks):
     buf,offset,lim,items=find_group(chunks)
     other,ranks=corroborate(buf,offset)
+    for code,awareness in observed_roster(buf,lim[1]).items():
+        member=ranks.setdefault(code,{})
+        member['owned']=True
+        if awareness is not None:member['awareness']=awareness
     return {'cards':items,'other':{str(k):v for k,v in other.items()},
             'profiles':{str(k):v for k,v in ranks.items()},'group_bytes':lim[1]-lim[0]}
 

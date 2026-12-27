@@ -76,7 +76,7 @@ th,td{padding:9px 10px}.brandnote{white-space:normal;min-width:110px;line-height
 <div id="holder" class="holder"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
 <div id="bottom" class="page"><div class="small" id="hint"></div><button id="top">Back to top ↑</button></div>
 <section class="notes" id="notes" hidden style="max-width:100%">
-<h2>Equipment references and card bonuses</h2>
+<h2>Characters and card bonuses</h2>
 <p>These values sum the individual lines on equipped cards. They exclude set bonuses, weapons and the character's base stats. Blank cells mean no matching line, <b>not</b> a zero character stat. Select a name to view that character's cards.</p>
 <div class="holder totals"><table><thead id="bonushead"></thead><tbody id="bonuses"></tbody></table></div>
 </section>
@@ -132,7 +132,7 @@ function load(doc){
  }
  $('bonushead').innerHTML='<tr><th>Character</th><th>Cards</th>'+bonusKeys.map(x=>'<th>'+x[1]+'</th>').join('')+'</tr>';
  $('bonuses').innerHTML=people.map(([code,name,stats])=>'<tr><td>'+(mapped.has(code)?linked(code):name+' · no cards')+'</td><td>'+(mapped.get(code)||[]).filter(Boolean).length+'</td>'+stats.map((x,i)=>'<td>'+(x===''?'—':x+(bonusKeys[i][2]?'%':''))+'</td>').join('')+'</tr>').join('');
- $('state').textContent=people.length+' equipment references  ·  '+(people.length-ownerMap.size)+' without cards  ·  No live connection';
+ $('state').textContent=people.length+' characters  ·  '+(people.length-ownerMap.size)+' without cards  ·  No live connection';
  $('activeArea').hidden=false;clearForm();view('cards');
 }
 const number=n=>n.toLocaleString('en-US');
