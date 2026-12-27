@@ -1,9 +1,14 @@
 # p5x-companion
 
-_A local inventory exporter for a turn-based game._
+Import **Revelation Cards, characters and equipped weapons** into [P5X-Simulator](https://p5x-simulator.com/?cards=1) from one login. Companion saves a local [`Inventory.json`](./inventory.schema.json) file. You don’t need screenshots or a separate scan for each card or character.
 
-Exports individual Revelation Cards to [Inventory.json](./inventory.schema.json).
-Made for [P5X-Simulator](https://p5x-simulator.com/).
+| What Companion reads | What you can do in the simulator |
+| --- | --- |
+| **Revelation Cards** — sets, slots, levels, main stats, substats and who wears each card | Compare builds for one character or assign cards across a party. |
+| **Characters** — roster entries and Awareness (A0–A6), including characters without cards | Review supported characters in **Roster** and update **My Roster** or your current party. |
+| **Equipped weapons** — rarity (4★ or 5★) and refinement (R0–R6) when available | Autofill refinement from equipped 5★ weapons. A 4★ weapon is shown separately, never as a 5★ R0. |
+
+**A2R0** means Awareness 2 with an equipped 5★ weapon at refinement 0. A blank rank means unknown, not zero.
 
 ## run
 
@@ -16,45 +21,51 @@ Made for [P5X-Simulator](https://p5x-simulator.com/).
 
   <img src="./docs/waiting.svg" alt="At title screen selected. READY: Log in to the game in this client." width="510">
 
-- Enter the game once. Stay connected until Companion says **Archive ready**. The inventory is already saved.
+- Enter the game once. When the export finishes, Companion shows counts for cards, characters with Awareness and equipped 5★ weapon ranks.
 
-  <img src="./docs/ready.svg" alt="Archive ready. Use Open simulator, Copy file path or Show linked inventory." width="510">
+  <img src="./docs/ready.svg" alt="Export complete. Use Open simulator, Copy file path or Show linked inventory." width="510">
 
-- Get the cards into [P5X-Simulator](https://p5x-simulator.com/):
-  1. **Live import** (when available). Click **Open simulator**, or open **Cards** in your existing tab. On a phone, use **Party → Revelation Cards**. Choose **Link inventory file** and select **Companion latest → Inventory.json**. Turn on **Live import** and leave the panel open. After your next export, return to the panel, review the changes and choose **Replace inventory** or **Keep current**.
-  2. **File import**. Click **Open result folder**. Use **Open inventory** in Cards and select **Inventory.json**. To load another snapshot later, choose **Replace**.
+### import into P5X-Simulator
 
-Each run reads one login. Live import watches the linked file while the panel is open and visible, **not** individual upgrades during play. You can also use **Cards → Refresh linked file**. Closing the panel stops watching; **Unlink** or reloading forgets the file. Use a separate folder per account. Replacing the inventory resets card settings, locks and reviewed names, not the rotation.
+1. Click **Open simulator** or open [Revelation Cards](https://p5x-simulator.com/?cards=1). On a phone, choose **Party → Revelation Cards**.
+2. In Companion, click **Open result folder**. In the simulator, choose **Open Inventory…** (or **Replace…**) and select **Inventory.json**. The same file imports all three.
+3. Open **Roster** to check Awareness and equipped weapons. Loading the file does not change your party or rotation.
 
-**Troubleshooting**
+To reuse the same file for future logins, choose **Link Inventory File…** instead of **Open Inventory…** if your browser supports it. Select **Companion latest → Inventory.json**, turn on **Live Import** and leave the panel open. After another export, return to the panel and choose **Replace Inventory** or **Keep Current**.
 
-- **Already in the game?** Choose **Signed in now** and wait for READY before returning to the title screen and signing in again. If the client is closed, choose **Wait for launch** and open it within five minutes.
-- **No archive?** Check that only one local PC client is open and that the login finished. A partial or unsupported snapshot does not replace the latest file. No need to open each card.
-- **Can't find the file?** Use **Show linked inventory** or **Copy file path**. Paste the path in the file picker, not in a chat. The Windows launcher defaults to `%LOCALAPPDATA%\P5X Companion\Exports`. The Live ZIP defaults to `Exports` next to the scripts.
-- **No Link button?** Use file import. The offline ZIP works in a browser even if the game runs on a different computer.
-- **Launcher won't start?** Check Python and Tk, or use the Live ZIP and run the preflight below. Do not turn off operating system protections.
+Live Import watches the linked file while the panel is visible, not individual upgrades during play. **Refresh Linked File** checks manually. Closing the panel stops watching; **Unlink** or reloading forgets the file. Use a separate folder per account. Replacing an inventory resets card settings, locks and reviewed names, not the rotation.
 
-**Alternatively, if you have a saved snapshot:**
+### roster and equipped weapons
 
-- Extract the offline ZIP, open **P5X Companion.html**, and choose your saved inventory or card snapshot JSON.
-- For a protected `.dpapi` sample, use **Saved sample / JSON** in the desktop app on the original Windows account. Click **Start export**. You do not need to sign in again.
-- Use **Inventory.json** for individual cards. Raw network capture files are not accepted.
+- **Preview Roster → Merge into My Roster** saves reviewed ranks for future setups. A new entry needs both Awareness and a 5★ refinement.
+- **Preview Party → Apply Party Ranks** updates known ranks for characters already in the rotation. If only one rank is known, the other stays unchanged.
+- **Save Roster** creates a reusable `Roster.json`. **Load Roster…** fills blanks without replacing your cards.
+
+Companion reads the character list separately from equipment. A weapon link alone does not prove ownership. If the list is missing or ambiguous, you can still use the cards and any equipped weapon ranks. The export covers equipped weapons, not every weapon in storage.
 
 ### cards
 
 Open a rotation, select one character or a party, and optionally preset sets or a minimum Pierce Rate. Compare four matching cards plus a Space card. Choose rotation scoring to compare complete assignments without giving two people the same card. Confirm tentative set names before scoring. Applying changes the simulator, not the game.
 
-**Inventory.json** preserves card keys, rolls, levels and equipment links. Those links do not verify a full roster or final character totals. **Simulator-sets.json** is a set-name patch for eligible equipped builds, not an inventory. The Live ZIP also supports a local HTML viewer and CSVs. [Mapping notes](https://github.com/echoscrip/P5X-Companion/blob/main/offline/README.md#reference-provenance).
+### files
 
-### roster and equipped weapons
+- **Inventory.json** is the full import. Inventory v2 keeps card keys and rolls alongside optional `owned`, `awareness`, `weaponStars` and `weaponRefine` fields. It does not infer final character stats.
+- **Simulator-sets.json** changes only set names for eligible equipped builds. It does not import individual cards, characters or weapon ranks.
+- **Characters.csv** includes Awareness, equipped weapon rarity and refinement when you choose CSV export in the live edition. The live edition also offers an offline HTML viewer. [Mapping notes](https://github.com/echoscrip/P5X-Companion/blob/main/offline/README.md#reference-provenance).
 
-A live export now reads Awareness (A0–A6) from a separate character list when available. You **do not** need to open each character. The result shows how many Awareness and equipped 5★ ranks were found.
+### troubleshooting
 
-Open **Revelation Cards → Roster** in [P5X-Simulator](https://p5x-simulator.com/?cards=1). **Preview roster** reviews changes to My Roster. **Preview party** reviews just the members in your current rotation. Neither happens automatically. Use **Save roster** to keep a reusable copy.
+- **Already in the game?** Choose **Signed in now** and wait for READY before returning to the title screen and signing in again. If the client is closed, choose **Wait for launch** and open it within five minutes.
+- **No archive?** Check that only one local PC client is open and that the login finished. An incomplete card list does not replace the latest file.
+- **Can't find the file?** Use **Show linked inventory** or **Copy file path**. Paste the path in the file picker, not in a chat. The Windows launcher defaults to `%LOCALAPPDATA%\P5X Companion\Exports`. The Live ZIP defaults to `Exports` next to the scripts.
+- **No Link button?** Use **Open Inventory…**. The offline ZIP works in a browser even if the game runs on a different computer.
+- **Launcher won't start?** Check Python and Tk, or use the Live ZIP and run the preflight below. Do not turn off operating system protections.
 
-- **A0 and R0 are real ranks.** A blank means unknown. Only an equipped 5★ supplies an R rank in the simulator. A 4★ stays separate.
-- If the character list is missing or ambiguous, you can still use the cards and equipped weapon ranks. Use saved ranks or fill any blanks in the simulator. An equipment link alone does not establish ownership.
-- Older files still open. Re-exporting an old inventory cannot recover a list it never saved. Inventory v2 uses the optional `owned`, `awareness`, `weaponStars` and `weaponRefine` fields. No final character stats are inferred.
+### saved snapshots
+
+- Extract the offline ZIP, open **P5X Companion.html**, and choose your saved inventory or card snapshot JSON.
+- For a protected `.dpapi` sample, use **Saved sample / JSON** in the desktop app on the original Windows account. Click **Start export**. You do not need to sign in again.
+- Existing files keep the ranks they contain. Re-exporting an older file cannot recover missing ranks. Use saved ranks or a new login instead. Raw capture files are not accepted.
 
 ### cli usage
 
