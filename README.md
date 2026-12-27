@@ -97,8 +97,3 @@ The launcher contains the same four application files as the Live ZIP. It opens 
 ## related projects
 
 - [P5X-Simulator](https://p5x-simulator.com/) — import, search and compare builds.
-- [Reliquary Archiver](https://github.com/IceDynamix/reliquary-archiver) — inspiration for the login-to-optimizer workflow. The tools use different data formats.
-
-## disclaimer
-
-Unofficial and unaffiliated. Live capture may violate game rules and put your account at risk. Use the offline edition if you do not want to capture traffic. This tool does not change game memory, send game commands or equip cards. Do not publish inventories, captures or protected files. When reporting an issue, include only the tool version, operating system and a sanitized error message.
