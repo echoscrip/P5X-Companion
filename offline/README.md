@@ -14,7 +14,10 @@ This edition does not read packets, game memory or Windows-protected files.
 Use the live edition for a new login snapshot. Never share a capture,
 a protected file or an inventory you intend to keep private.
 
-- Inventory.json: import this into Simulator > Cards > Open inventory.
+- Inventory.json: open it in Simulator > Revelation Cards > Open Inventory
+  or read the characters, weapons and cards lists in another tool. Card
+  level is an integer from 0 to 25. For a schema, synthetic example and
+  readers see https://github.com/echoscrip/P5X-Companion/tree/main/interop.
   Portable keys, numeric codes and raw stat values are retained. Display
   names come from the bundled table. Review uncertain sets in the simulator.
 - Cards.csv: a spreadsheet with one row per card. Percentages are in points.

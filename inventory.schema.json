@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "P5X Companion · Inventory v2",
-  "description": "Common local card inventory for the simulator. Coverage and per-card records are shared by both editions. The desktop exporter adds summaries, stat totals for card lines and set-reference metadata. Equipment evidence is not proof of a complete roster.",
+  "description": "Portable card, character and equipped weapon inventory. New exports include source and weapons; both are optional here for older v2 files. Coverage and per-card records are shared by both editions. The desktop exporter adds summaries, stat totals for card lines and set-reference metadata. Equipment evidence is not proof of a complete roster.",
   "type": "object",
   "required": [
     "format",
@@ -17,6 +17,7 @@
     "version": {
       "const": 2
     },
+    "source": {"type": "string", "minLength": 1},
     "scope": {
       "type": "string"
     },
@@ -36,6 +37,7 @@
         "characterTotalsVerified": {
           "const": false
         },
+        "equippedWeaponsOnly": {"const": true},
         "includesCandidateSetsInPatch": {
           "type": "boolean"
         }
@@ -50,6 +52,11 @@
         "$ref": "#/$defs/character"
       }
     },
+    "weapons": {
+      "type": "array",
+      "description": "Recognized equipped weapons only. Join equipped_character_code to characters[].code.",
+      "items": {"$ref": "#/$defs/weapon"}
+    },
     "cards": {
       "type": "array",
       "minItems": 1,
@@ -59,6 +66,16 @@
     }
   },
   "$defs": {
+    "weapon": {
+      "type": "object",
+      "required": ["template_code", "equipped_character_code", "stars", "refinement"],
+      "properties": {
+        "template_code": {"type": "integer"},
+        "equipped_character_code": {"$ref": "#/$defs/character/properties/code"},
+        "stars": {"enum": [4, 5]},
+        "refinement": {"type": ["integer", "null"], "minimum": 0, "maximum": 6}
+      }
+    },
     "stat": {
       "type": "object",
       "required": [

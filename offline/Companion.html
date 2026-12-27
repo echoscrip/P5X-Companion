@@ -37,7 +37,7 @@ td:first-child{min-width:9em}
 <main>
 <header><span>CARDS</span> COMPANION / OFFLINE</header>
 <h1>Revelation Cards</h1>
-<p>Open a saved inventory or local card snapshot (JSON). Inspect individual cards and export the full list to the simulator. Nothing leaves this browser.</p>
+<p>Open a saved inventory or local card snapshot (JSON). Inspect cards and export cards, characters and equipped weapons as portable JSON. Nothing leaves this browser.</p>
 <input type="file" id="file" accept=".json,application/json" aria-label="Choose inventory or snapshot">
 <p id="status" role="status">No installation, live capture or game login. Windows-protected samples must first be exported to JSON on the original PC.</p>
 <section id="view" hidden>
@@ -72,13 +72,20 @@ function check(ok, message) {
   if (!ok) throw new Error(message);
 }
 const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+function displayValue(value) {
+  // Match Python's round(value, 4). toFixed rounds exact ties up, not to even.
+  // A binary midpoint at four decimal places must be an odd multiple of 1/32.
+  const scaled = value * 10000;
+  if (Number.isInteger(value * 32) && scaled % 2 === 0.5) return Math.floor(scaled) / 10000;
+  return Number(value.toFixed(4));
+}
 function stat(line, sub) {
   const code = line.stat_code, raw = line.raw_f32;
   const flat = [242,262,272,341].includes(code);
   check(Number.isInteger(code) && labels[code] && Number.isFinite(raw) && raw > 0 && raw <= (flat ? 5000 : 5),
     'Invalid stat code or value.');
   const result = {stat_code:code, label:labels[code], raw_f32:raw,
-    value:Number((raw * (flat ? 1 : 100)).toFixed(4)), unit:flat ? 'flat' : 'percent'};
+    value:displayValue(raw * (flat ? 1 : 100)), unit:flat ? 'flat' : 'percent'};
   if (sub) {
     check(integer(line.upgrade_count_inferred, 0, 5), 'Invalid substat upgrade count.');
     result.upgrade_count_inferred = line.upgrade_count_inferred;
@@ -100,10 +107,26 @@ function card(row) {
   check(new Set([...mains,...subs].map(z => z.stat_code)).size === mains.length + subs.length, 'Repeated stat.');
   const upgrades = subs.reduce((a,z) => a + z.upgrade_count_inferred, 0);
   check(integer(upgrades, Math.floor(level / 5) - 1, Math.floor(level / 5)), 'Level and stat upgrades disagree.');
+  const flags = row.uninterpreted_flags === undefined ? {} : row.uninterpreted_flags;
+  check(flags && typeof flags === 'object' && !Array.isArray(flags) &&
+    Object.entries(flags).every(([k, v]) => ['outer_5', 'detail_6'].includes(k) && integer(v, 0, 1)),
+    'Invalid card flags.');
   const code = Math.floor(template_code / 100), family = catalog.sets[code];
   return {card_key, template_code, slot:slots[i], set_code:code, set_name:family?.name ?? null,
     set_match:family?.match ?? 'unmapped', level, equipped_character_code:wearer,
-    wearer_name:catalog.characters[wearer]?.name ?? null, main_stats:mains, substats:subs};
+    wearer_name:catalog.characters[wearer]?.name ?? null, main_stats:mains, substats:subs, uninterpreted_flags:flags};
+}
+function weaponIndex(list, count) {
+  check(Array.isArray(list) && list.length <= count, 'Invalid equipped weapon list.');
+  const byCode = new Map();
+  for (const weapon of list) {
+    const {equipped_character_code:code, template_code, stars, refinement} = weapon;
+    check(integer(code, 1000, 1999) && !byCode.has(code), 'Missing or duplicate weapon wearer.');
+    check(Number.isInteger(template_code) && [4,5].includes(stars) &&
+      (refinement === null || integer(refinement, 0, 6)), 'Invalid equipped weapon.');
+    byCode.set(code, {otherEquipmentTemplate:template_code, weaponStars:stars, weaponRefine:refinement});
+  }
+  return byCode;
 }
 function convert(doc) {
   const snapshot = doc?.format === 'p5x-local-card-snapshot/1';
@@ -122,8 +145,15 @@ function convert(doc) {
   const links = snapshot ? doc.equipped_characters ?? [] : doc.characters;
   check(Array.isArray(links) && links.length <= 1000, 'Invalid equipment list.');
   const seen = new Set(), profiles = new Map();
-  for (const row of links) {
-    const code = snapshot ? row.character_code : row.code;
+  const index = !snapshot && 'weapons' in doc ? weaponIndex(doc.weapons, links.length) : null;
+  for (const original of links) {
+    const code = snapshot ? original.character_code : original.code;
+    const mirror = index?.get(code);
+    if (mirror) {
+      check(Object.keys(mirror).every(k => !(k in original) || mirror[k] === original[k]),
+        'Equipped weapon fields disagree.');
+    }
+    const row = mirror ? {...original, ...mirror} : original;
     check(integer(code, 1000, 1999) && !seen.has(code), 'Invalid or duplicate wearer.');
     seen.add(code);
     if (!snapshot) {
@@ -155,6 +185,7 @@ function convert(doc) {
         ranks.weaponRefine = row.weaponRefine;
       }
     }
+    check(!index || index.has(code) === ('weaponStars' in ranks), 'Incomplete equipped weapon list.');
     profiles.set(code, ranks);
   }
   for (const code of [...new Set([...equipped.keys(), ...profiles.keys()])].sort((a,b) => a - b)) {
@@ -168,8 +199,14 @@ function convert(doc) {
       party.push({characterId, revelationSetName:gear.Sun.set_name, spaceCardName:gear.Space.set_name});
     }
   }
-  return {inventory:{format:'p5x-inventory', version:2,
-    coverage:{completeRosterVerified:false, characterTotalsVerified:false}, characters, cards}, patch:{party}};
+  const weapons = characters.filter(r => r.weaponStars != null).map(r => ({
+    template_code:r.otherEquipmentTemplate, equipped_character_code:r.code,
+    stars:r.weaponStars, refinement:r.weaponRefine ?? null
+  }));
+  check(!index || index.size === weapons.length, 'Missing weapon wearer.');
+  return {inventory:{format:'p5x-inventory', version:2, source:'P5X-Companion',
+    coverage:{completeRosterVerified:false, characterTotalsVerified:false, equippedWeaponsOnly:true},
+    characters, weapons, cards}, patch:{party}};
 }
 const lines = list => list.map(z => z.label + ' ' + z.value + (z.unit === 'flat' ? '' : '%')).join(' · ');
 function cells(c) {
@@ -208,14 +245,14 @@ $('file').onchange = async () => {
     check(file.size <= 32 * 1024 * 1024, 'Choose a JSON file under 32 MB.');
     $('status').textContent = 'Checking cards…';
     data = convert(JSON.parse(await file.text()));
-    const {cards, characters} = data.inventory;
+    const {cards, characters, weapons} = data.inventory;
     rows = cards.map(c => {
       const fields = cells(c);
       const search = [...fields,c.template_code,c.equipped_character_code ?? ''].join(' ').toLowerCase();
       return {fields, search, wear:c.equipped_character_code === null ? 'off' : 'on'};
     });
     $('status').textContent = cards.length + ' cards · ' + rows.filter(r => r.wear === 'on').length +
-      ' equipped · ' + characters.length + ' equipment links';
+      ' equipped · ' + characters.length + ' characters · ' + weapons.length + ' equipped weapons';
     $('sets').disabled = !data.patch.party.length;
     $('tips').textContent = 'Downloads include every card, not just matches. The optional set patch has ' +
       data.patch.party.length + ' complete, identified builds and no stat totals.';

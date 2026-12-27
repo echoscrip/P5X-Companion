@@ -6,6 +6,8 @@ __pycache__/
 *.csv
 *.json
 !/inventory.schema.json
+!/interop/inventory.schema.json
+!/interop/example.json
 !/catalog.json
 Inventory.html
 Exports/
