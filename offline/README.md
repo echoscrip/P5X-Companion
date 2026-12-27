@@ -1,6 +1,7 @@
 # Companion / offline edition
 
-An inventory exporter for [P5X-Simulator](https://p5x-simulator.com/).
+Open a saved inventory of Revelation Cards, characters and equipped weapons
+for [P5X-Simulator](https://p5x-simulator.com/?cards=1).
 
 Windows, macOS and Linux. Extract the ZIP. Open P5X Companion.html in a
 current web browser. No installation, server, account or admin access needed.
@@ -20,10 +21,12 @@ a protected file or an inventory you intend to keep private.
 - Simulator-sets.json: only characters with four matching regular cards plus
   Space and catalog names. This is a set-name patch, NOT a card inventory.
 
-In Simulator > Revelation Cards > Roster, review card wearers and equipped
-5-star refines. This converter preserves supplied Awareness and equipped
-weapon ranks. Older files may have neither. No rank is filled from a missing
-value. Equipment references do not establish a complete roster or character totals.
+In Simulator > Revelation Cards > Roster, review Awareness (A0–A6) and
+equipped weapon refinement (R0–R6). The offline edition preserves the ranks
+already in your file. It cannot recover missing ranks or read a new login.
+Only a 5★ weapon fills the simulator's refinement rank. A 4★ weapon stays
+separate. A blank is unknown, not zero. Use Preview Roster or Preview Party
+to review changes before applying them.
 Search and filters affect the display only; downloads use the complete input.
 
 ## Reference provenance
