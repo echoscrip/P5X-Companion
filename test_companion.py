@@ -329,6 +329,85 @@ class CompanionTests(unittest.TestCase):
             with mock.patch.object(sys,'platform','darwin'):
                 self.assertEqual(app['download_url']('9.8.7'),base+'P5X-Companion-Live.zip')
 
+    def test_messages_fit_the_status_card(self):
+        steps = {k:app['step_of'](v) for k,v in app['MESSAGES'].items()}
+        self.assertEqual(steps,{'starting':0,'checking':0,'ready':1,'waiting-login':1,
+                                'waiting-bulk':2,'receiving':2,'validating':2})
+        for text in (*app['MESSAGES'].values(),*app['FAIL'].values()):
+            title,detail = app['split_message'](text)
+            self.assertTrue(title and detail and len(title)<46,text)
+        self.assertEqual(app['split_message']('Python 3.14 needed. Use it.'),('Python 3.14 needed','Use it.'))
+        self.assertEqual(app['split_message']('Starting capture… Wait.'),('Starting capture…','Wait.'))
+        self.assertEqual(app['split_message']('Cancelled.'),('Cancelled',''))
+
+    def test_window(self):
+        # The real window with a synthetic file and login. No network, browser or capture.
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+            tk.Tk().destroy()
+        except Exception as error:
+            self.skipTest('No desktop: '+str(error))
+        names = app['gui'].__globals__
+        real,release = app['execute'],threading.Event()
+        failures,opened = [],[]
+        with tempfile.TemporaryDirectory() as td:
+            source = Path(td)/'source.json'
+            source.write_text(json.dumps(app['build'](parse(login()))[0]),encoding='utf8')
+            def execute(opt,log,cancel):
+                if opt.capture:
+                    log(app['MESSAGES']['waiting-login'])
+                    while not release.wait(.01):
+                        app['ensure'](not cancel.is_set(),'Cancelled.')
+                    raise ValueError(app['FAIL']['incomplete'])
+                return real(opt,log,cancel)
+            def drive(win,n=0):
+                canvas = win.winfo_children()[0]
+                def shown(text):
+                    return any(canvas.type(i)=='text' and text in canvas.itemcget(i,'text') for i in canvas.find_all())
+                def until(text):
+                    end = time.monotonic()+10
+                    while not shown(text):
+                        self.assertLess(time.monotonic(),end,'Never showed: '+text)
+                        win.update()
+                        time.sleep(.01)
+                def press(key):
+                    x0,y0,x1,y1 = canvas.bbox(canvas.find_withtag('b:'+key)[0])
+                    at = dict(x=int(x0+x1)//2,y=int(y0+y1)//2)
+                    # Tk finds the item under the pointer from the last motion event.
+                    canvas.event_generate('<Motion>',**at)
+                    canvas.event_generate('<Button-1>',**at)
+                    win.update()
+                until('Version 9.9.9 is available')
+                press('update-now')
+                press('update-later')
+                self.assertFalse(shown('9.9.9'))
+                press('settings')
+                until('Export formats')
+                press('close')
+                press('start')
+                until('Log in to the game')
+                press('cancel')
+                until('Get to the title screen')
+                press('start')
+                until('Log in to the game')
+                release.set()
+                until('Capture interrupted')
+                press('retry')
+                press('open-file')
+                until('Archive ready')
+                press('simulator')
+                win.destroy()
+            with mock.patch.dict(names,execute=execute,newer_release=lambda: '9.9.9'), \
+                    mock.patch.object(tk.Tk,'mainloop',drive), \
+                    mock.patch.object(tk.Tk,'report_callback_exception',lambda *error: failures.append(error[1:])), \
+                    mock.patch.object(filedialog,'askopenfilename',lambda **_: str(source)), \
+                    mock.patch('webbrowser.open_new_tab',lambda url: opened.append(url) or True):
+                app['gui'](Path(td)/'Exports')
+            self.assertEqual(failures,[])
+            self.assertEqual(opened,[app['download_url']('9.9.9'),app['SIMULATOR_URL']])
+            self.assertTrue((Path(td)/'Exports'/'Companion latest'/'Inventory.json').is_file())
+
     def test_no_wait_or_capture_on_cancel(self):
         cancel = threading.Event()
         cancel.set()
