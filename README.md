@@ -13,25 +13,25 @@ Import **Revelation Cards, characters and equipped weapons** into [P5X-Simulator
 ## run
 
 - Download the [latest release](https://github.com/echoscrip/P5X-Companion/releases/latest).
-  - **Windows x64:** use [the launcher](https://github.com/echoscrip/P5X-Companion/releases/latest/download/p5x-companion-pktmon-x64.exe). It requires **64-bit Python 3.14 with Tk** from [python.org](https://www.python.org/downloads/windows/). Open the launcher normally. Approve the Windows prompt only when you start a live export. No separate capture driver is needed.
+  - **Windows x64:** use [the launcher](https://github.com/echoscrip/P5X-Companion/releases/latest/download/p5x-companion-pktmon-x64.exe). It requires **64-bit Python 3.14 with Tk** from [python.org](https://www.python.org/downloads/windows/). Open the launcher normally. Windows asks for permission each time you start a capture. No separate capture driver is needed.
   - **macOS / Linux:** extract the [Live ZIP](https://github.com/echoscrip/P5X-Companion/releases/latest/download/P5X-Companion-Live.zip), check the [pcap instructions](#pcap-instructions), then run `sh "P5X Companion.command"` in its folder. Live capture on these systems is experimental.
   - **Already have a JSON file?** Use the [offline ZIP](https://github.com/echoscrip/P5X-Companion/releases/latest/download/P5X-Companion.zip) on any of the three platforms. No Python or capture access needed.
-- **Launch the game and stop at the title screen. Do not enter the game yet.**
-- Open Companion. Choose **At title screen**, leave **Inventory JSON** selected, and click **Start export**. Wait for **READY**.
+- **Launch the game and get to the title screen. Do not go into the game yet.**
+- Open Companion, leave **At title screen** selected and click **Start capture**. Wait until it says **Log in to the game**.
 
-  <img src="./docs/waiting.svg" alt="At title screen selected. READY: Log in to the game in this client." width="510">
+  <img src="./docs/waiting.svg" alt="Capture done, Log in active: Log in to the game" width="480">
 
-- Enter the game once. When the export finishes, Companion shows counts for cards, characters with Awareness and equipped 5★ weapon ranks.
+- Log in to the game. Once your account has loaded, Companion says **Archive ready** and shows counts for cards, characters with Awareness and equipped 5★ weapon ranks.
 
-  <img src="./docs/ready.svg" alt="Export complete. Use Open simulator, Copy file path or Show linked inventory." width="510">
+  <img src="./docs/ready.svg" alt="Archive ready, with example counts" width="480">
 
 ### import into P5X-Simulator
 
 1. Click **Open simulator** or open [Revelation Cards](https://p5x-simulator.com/?cards=1). On a phone, choose **Party → Revelation Cards**.
-2. In Companion, click **Open result folder**. In the simulator, choose **Open Inventory…** (or **Replace…**) and select **Inventory.json**. The same file imports all three.
+2. In Companion, click **Show in folder**. In the simulator, choose **Open Inventory.json…** (or **Replace…**) and select **Inventory.json**. The same file imports all three.
 3. Open **Roster** to check Awareness and equipped weapons. Loading the file does not change your party or rotation.
 
-To reuse the same file for future logins, choose **Link Inventory File…** instead of **Open Inventory…** if your browser supports it. Select **Companion latest → Inventory.json**, turn on **Live Import** and leave the panel open. After another export, return to the panel and choose **Replace Inventory** or **Keep Current**.
+To reuse the same file for future logins, choose **Link Inventory.json…** instead of **Open Inventory.json…** if your browser supports it. Select **Companion latest → Inventory.json**, turn on **Live Import** and leave the panel open. After another export, return to the panel and choose **Replace Inventory** or **Keep Current**.
 
 Live Import watches the linked file while the panel is visible, not individual upgrades during play. **Refresh Linked File** checks manually. Closing the panel stops watching; **Unlink** or reloading forgets the file. Use a separate folder per account. Replacing an inventory resets card settings, locks and reviewed names, not the rotation.
 
@@ -55,17 +55,25 @@ Open a rotation, select one character or a party, and optionally preset sets or 
 
 ### troubleshooting
 
-- **Already in the game?** Choose **Signed in now** and wait for READY before returning to the title screen and signing in again. If the client is closed, choose **Wait for launch** and open it within five minutes.
-- **No archive?** Check that only one local PC client is open and that the login finished. An incomplete card list does not replace the latest file.
-- **Can't find the file?** Use **Show linked inventory** or **Copy file path**. Paste the path in the file picker, not in a chat. The Windows launcher defaults to `%LOCALAPPDATA%\P5X Companion\Exports`. The Live ZIP defaults to `Exports` next to the scripts.
-- **No Link button?** Use **Open Inventory…**. The offline ZIP works in a browser even if the game runs on a different computer.
+- **Already in the game?** You must log out and log back in. Choose **Signed in now**, click **Start capture**, then log out to the title screen and back in when it tells you to. If the client is closed, choose **Wait for launch** and open it within five minutes.
+- **No archive?** Make sure you fully enter the game; if you are still on the title screen, you need to log in. Check that only one local PC client is open.
+- **No network traffic or an interrupted capture?** You might have to disable your VPN, or turn Wi-Fi off and on. Then start the capture again.
+- **No complete login found?** Start capturing before logging in. If it keeps happening after a game update, wait for a Companion update. An incomplete card list does not replace the latest file.
+- **Can't find the file?** Under **Live Import**, use **Copy** or the folder button. Paste the path in the file picker, not in a chat. The Windows launcher defaults to `%LOCALAPPDATA%\P5X Companion\Exports`. The Live ZIP defaults to `Exports` next to the scripts.
+- **No Link button?** Use **Open Inventory.json…**. The offline ZIP works in a browser even if the game runs on a different computer.
 - **Launcher won't start?** Check Python and Tk, or use the Live ZIP and run the preflight below. Do not turn off operating system protections.
 
 ### saved snapshots
 
 - Extract the offline ZIP, open **P5X Companion.html**, and choose your saved inventory or card snapshot JSON.
-- For a protected `.dpapi` sample, use **Saved sample / JSON** in the desktop app on the original Windows account. Click **Start export**. You do not need to sign in again.
+- For a protected `.dpapi` sample, use **Open saved file** in the desktop app on the original Windows account. You do not need to log in again.
 - Existing files keep the ranks they contain. Re-exporting an older file cannot recover missing ranks. Use saved ranks or a new login instead. Raw capture files are not accepted.
+
+### updates
+
+When the desktop window opens, Companion asks GitHub for the latest release number. If yours is older, a card at the top offers **Download** and **Later**. The download opens in your browser; close Companion and open the new version. Companion never replaces itself. The request contains no inventory or account data; GitHub sees it like any visit to its site. If the check fails, for example when you are offline, the app works as usual.
+
+The command line and the offline ZIP do not check for updates.
 
 ### cli usage
 
@@ -115,6 +123,8 @@ The Live, offline and developer kit ZIPs and their SHA-256 files appear in `dist
 py -3.14 -I -S -B build_windows.py
 ```
 
+For a release, set the same version in `VERSION` (`companion.py`) and `AssemblyVersion` (`Launcher.cs`), then tag it `vX.Y.Z`. The update check compares that tag with `VERSION`.
+
 The launcher contains the same four application files as the Live ZIP. It opens them in a private session folder, starts your installed Python and removes those session files on exit. It does not install Python, a driver or a background service. Compare each download with its matching `.sha256` file using `Get-FileHash`, `shasum -a 256` or `sha256sum`. A checksum is not a publisher signature.
 
 ## pcap instructions
@@ -125,4 +135,5 @@ The launcher contains the same four application files as the Live ZIP. It opens 
 
 ## related projects
 
+- [reliquary-archiver](https://github.com/IceDynamix/reliquary-archiver) (MIT, © 2024 IceDynamix) — the window's design and wording follow it.
 - [P5X-Simulator](https://p5x-simulator.com/) — import, search and compare builds.

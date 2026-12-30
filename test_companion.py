@@ -297,6 +297,117 @@ class CompanionTests(unittest.TestCase):
             self.assertEqual(len(list(directory.glob('P5X-*'))),2)
             print('Synthetic Inventory.json SHA-256:',hashlib.sha256(content).hexdigest())
 
+    def test_update_check(self):
+        major,minor,patch = map(int,app['VERSION'].split('.'))
+        newer = f'{major}.{minor+1}.0'
+        def check(reply=None,error=None):
+            response = mock.MagicMock()
+            response.__enter__.return_value.read.return_value = reply
+            with mock.patch('urllib.request.urlopen',return_value=response,side_effect=error) as fetch:
+                result = app['newer_release']()
+            self.assertEqual(fetch.call_args.args[0].full_url,app['LATEST_URL'])
+            return result
+        def tag(value):
+            return json.dumps({'tag_name':value,'html_url':'https://example.invalid/'}).encode()
+        self.assertEqual(check(tag('v'+newer)),newer)
+        self.assertEqual(check(tag(f'v{major}.{minor+10}.0')),f'{major}.{minor+10}.0')
+        self.assertEqual(check(tag(f'v{major+1}.0.0')),f'{major+1}.0.0')
+        for same_or_older in (app['VERSION'],'0.6.0','0.0.1'):
+            self.assertIsNone(check(tag('v'+same_or_older)))
+        for bad in (tag(newer),tag(f'v{newer}-beta'),tag(f'v{newer}/../x'),tag(None),b'[]',b'{}',b'<html>',b''):
+            self.assertIsNone(check(bad))
+        self.assertIsNone(check(error=OSError('offline')))
+
+    def test_update_download_matches_edition(self):
+        base = 'https://github.com/echoscrip/P5X-Companion/releases/download/v9.8.7/'
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.dict(app['download_url'].__globals__,ROOT=Path(td)):
+            with mock.patch.object(sys,'platform','win32'):
+                self.assertEqual(app['download_url']('9.8.7'),base+'p5x-companion-pktmon-x64.exe')
+                (Path(td)/'P5X Companion.cmd').touch()
+                self.assertEqual(app['download_url']('9.8.7'),base+'P5X-Companion-Live.zip')
+            with mock.patch.object(sys,'platform','darwin'):
+                self.assertEqual(app['download_url']('9.8.7'),base+'P5X-Companion-Live.zip')
+
+    def test_messages_fit_the_status_card(self):
+        steps = {k:app['step_of'](v) for k,v in app['MESSAGES'].items()}
+        self.assertEqual(steps,{'starting':0,'checking':0,'ready':1,'waiting-login':1,
+                                'waiting-bulk':2,'receiving':2,'validating':2})
+        for text in (*app['MESSAGES'].values(),*app['FAIL'].values()):
+            title,detail = app['split_message'](text)
+            self.assertTrue(title and detail and len(title)<46,text)
+        self.assertEqual(app['split_message']('Python 3.14 needed. Use it.'),('Python 3.14 needed','Use it.'))
+        self.assertEqual(app['split_message']('Starting capture… Wait.'),('Starting capture…','Wait.'))
+        self.assertEqual(app['split_message']('Cancelled.'),('Cancelled',''))
+
+    def test_window(self):
+        # The real window with a synthetic file and login. No network, browser or capture.
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+            tk.Tk().destroy()
+        except Exception as error:
+            self.skipTest('No desktop: '+str(error))
+        names = app['gui'].__globals__
+        real,release = app['execute'],threading.Event()
+        failures,opened = [],[]
+        with tempfile.TemporaryDirectory() as td:
+            source = Path(td)/'source.json'
+            source.write_text(json.dumps(app['build'](parse(login()))[0]),encoding='utf8')
+            def execute(opt,log,cancel):
+                if opt.capture:
+                    log(app['MESSAGES']['waiting-login'])
+                    while not release.wait(.01):
+                        app['ensure'](not cancel.is_set(),'Cancelled.')
+                    raise ValueError(app['FAIL']['incomplete'])
+                return real(opt,log,cancel)
+            def drive(win,n=0):
+                canvas = win.winfo_children()[0]
+                def shown(text):
+                    return any(canvas.type(i)=='text' and text in canvas.itemcget(i,'text') for i in canvas.find_all())
+                def until(text):
+                    end = time.monotonic()+10
+                    while not shown(text):
+                        self.assertLess(time.monotonic(),end,'Never showed: '+text)
+                        win.update()
+                        time.sleep(.01)
+                def press(key):
+                    x0,y0,x1,y1 = canvas.bbox(canvas.find_withtag('b:'+key)[0])
+                    at = dict(x=int(x0+x1)//2,y=int(y0+y1)//2)
+                    # Tk finds the item under the pointer from the last motion event.
+                    canvas.event_generate('<Motion>',**at)
+                    canvas.event_generate('<Button-1>',**at)
+                    win.update()
+                until('Version 9.9.9 is available')
+                press('update-now')
+                press('update-later')
+                self.assertFalse(shown('9.9.9'))
+                press('settings')
+                until('Export formats')
+                press('close')
+                press('start')
+                until('Log in to the game')
+                press('cancel')
+                until('Get to the title screen')
+                press('start')
+                until('Log in to the game')
+                release.set()
+                until('Capture interrupted')
+                press('retry')
+                press('open-file')
+                until('Archive ready')
+                press('simulator')
+                win.destroy()
+            with mock.patch.dict(names,execute=execute,newer_release=lambda: '9.9.9'), \
+                    mock.patch.object(tk.Tk,'mainloop',drive), \
+                    mock.patch.object(tk.Tk,'report_callback_exception',lambda *error: failures.append(error[1:])), \
+                    mock.patch.object(filedialog,'askopenfilename',lambda **_: str(source)), \
+                    mock.patch('webbrowser.open_new_tab',lambda url: opened.append(url) or True):
+                app['gui'](Path(td)/'Exports')
+            self.assertEqual(failures,[])
+            self.assertEqual(opened,[app['download_url']('9.9.9'),app['SIMULATOR_URL']])
+            self.assertTrue((Path(td)/'Exports'/'Companion latest'/'Inventory.json').is_file())
+
     def test_no_wait_or_capture_on_cancel(self):
         cancel = threading.Event()
         cancel.set()

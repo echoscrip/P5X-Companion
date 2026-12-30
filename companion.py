@@ -18,10 +18,15 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
 from collections import Counter, defaultdict
 
 ROOT=Path(__file__).resolve().parent
 SIMULATOR_URL='https://p5x-simulator.com/?cards=1'
+# Release tags are 'v'+VERSION. Bump this and Launcher.cs together (package.py compares them).
+VERSION='0.7.0'
+LATEST_URL='https://api.github.com/repos/echoscrip/P5X-Companion/releases/latest'
+RELEASES_URL='https://github.com/echoscrip/P5X-Companion/releases'
 
 def paired_inventory(snapshot):
     return snapshot.parent/'Companion latest'/'Inventory.json'
@@ -360,25 +365,30 @@ try {
     if($child){$null=$child.WaitForExit(385000)}
 } finally {$lock.Dispose()}
 """
+# Texts read 'Headline. Detail'. The window splits them, see split_message and step_of.
 MESSAGES={
-    'starting':'Checking the client and Windows Packet Monitor...',
-    'ready':'READY: Return to title, then sign in again in this same client.',
-    'checking':'Checking the in-game connection. Stay signed in for now.',
-    'waiting-login':'READY: Log in to the game in this client.',
-    'waiting-bulk':'Waiting for the incoming game data...',
-    'receiving':'Receiving the login. Please stay in game.',
-    'validating':'Checking for a complete card list...'}
+    'starting':'Starting capture… Checking the client and Windows Packet Monitor.',
+    'ready':'Log out to the title screen and back in. Keep this client open.',
+    'checking':'Checking the connection… Stay in the game for now.',
+    'waiting-login':'Log in to the game. Use the client that is already open.',
+    'waiting-bulk':'Reading account… Stay in the game.',
+    'receiving':'Reading account… Receiving the login. Stay in the game.',
+    'validating':'Reading account… Checking for a complete card list.'}
 FAIL={
-    41:'The reader changed; no capture started.',42:'Use a signed 64-bit Python 3.14 installation from python.org.',
-    43:'Open one PC client before starting a capture.',44:'The Windows approval prompt was cancelled or failed.',
-    'not-ingame':'No open in-game connection. Use title mode if you are signed out.',
-    'not-at-title':'Already connected. Use in-game mode, or return to the title screen first.',
-    'wrong game client':'This is not the supported PC client.',
-    'client':'The client is unavailable.', 'no-baseline':'No traffic was verified. No file was captured.',
-    'stopped':'Capture stopped or game closed.', 'timed-out':'Stopped after waiting for a login.',
-    'ambiguous':'More than one eligible channel. Wait for the main screen and try in-game mode.',
-    'incomplete':'The monitor reported a gap or truncation. No partial inventory was exported.',
-    'no-list':'No complete supported card list was found. No partial inventory was exported.'}
+    41:'Reader file changed. Nothing was captured. Download Companion again.',
+    42:'Python 3.14 needed. Use a signed 64-bit installation from python.org.',
+    43:'Open one PC client. Exactly one has to be running before a capture.',
+    44:'Administrator rights needed. Windows asks for permission each time you start a capture.',
+    'not-ingame':'Not in the game yet. Choose At title screen if you are logged out.',
+    'not-at-title':'Already in the game. Log out to the title screen first, or choose Signed in now.',
+    'wrong game client':"Can't use this client. It is not the supported PC client.",
+    'client':"Can't find the game. Open the PC client, then try again.",
+    'no-baseline':"No network traffic. Couldn't read any traffic from the game.",
+    'stopped':'Capture stopped. The game was closed or the capture was cancelled.',
+    'timed-out':'No login found. Start the capture again, then log in.',
+    'ambiguous':'Too many game connections. Wait for the main screen, then choose Signed in now.',
+    'incomplete':'Capture interrupted. Log out to the title screen, start the capture again, then log in.',
+    'no-list':'No complete login found. Start capturing before logging in. If this repeats, this game version may not be supported yet.'}
 def capture(mode,log,cancel,check_only=False):
     ensure(mode in ('title','ingame'),'Invalid capture mode.')
     if sys.platform!='win32':
@@ -394,7 +404,7 @@ def capture(mode,log,cancel,check_only=False):
     start=time.monotonic()
     with mmap.mmap(-1,12582912,tagname=name) as ipc:
         ipc[2048]=63
-        if not check_only:log('Checking the helper. Approve the Windows prompt, then wait for READY.')
+        if not check_only:log('Starting capture… Approve the Windows prompt.')
         child=subprocess.Popen([str(shell),'-NoProfile','-NonInteractive','-Command',LAUNCH],env=env,
                                cwd=str(ROOT),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
@@ -432,7 +442,7 @@ def wait_for_client(log,cancel,probe=None):
                          timeout=8,creationflags=subprocess.CREATE_NO_WINDOW,check=True)
         return any(x.lower().startswith(b'"p5x.exe",') for x in r.stdout.splitlines())
     test=probe or installed
-    log('Waiting up to 5 minutes for the game. Open the PC client and stay at the title screen.')
+    log('Launch the game. Waiting up to 5 minutes. Stay at the title screen.')
     until=time.monotonic()+300
     while time.monotonic()<until and not cancel.is_set():
         if test():
@@ -451,10 +461,10 @@ def execute(opt,log,cancel):
         mode=wait_for_client(log,cancel) if opt.capture=='launch' else opt.capture
         raw=capture(mode,log,cancel)
     else:
-        log('Reading local sample. No game connection or elevation needed.')
+        log('Reading saved file… No login or administrator rights needed.')
         raw=read_input(Path(opt.input))
     ensure(not cancel.is_set(),'Cancelled.')
-    log('Validating inventory and writing selected formats...')
+    log('Saving export… Writing the formats you chose.')
     folder,note=write_exports(raw,Path(opt.out),opt.formats,opt.candidates)
     log(archive_summary(note)+f" | {note['simulatorRows']} eligible set patches")
     if 'inventory' in opt.formats:
@@ -467,122 +477,390 @@ def open_folder(folder):
     else:
         subprocess.Popen(['/usr/bin/open' if sys.platform=='darwin' else '/usr/bin/xdg-open',str(Path(folder).resolve())])
 
-def default_sample():
+def newer_release():
+    """Newer published version such as '0.8.0', or None. Only the desktop window asks."""
+    import urllib.request
+    try:
+        request=urllib.request.Request(LATEST_URL,headers={'User-Agent':'P5X-Companion'})
+        with urllib.request.urlopen(request,timeout=8) as response:
+            tag=json.loads(response.read(1000000))['tag_name']
+        # Use nothing but a strict version number from the reply; links are built locally.
+        found=re.fullmatch(r'v([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})',tag)
+        latest=tuple(map(int,found.groups()))
+        if latest>tuple(map(int,VERSION.split('.'))):return '.'.join(map(str,latest))
+    except Exception:
+        # Offline, blocked or rate limited. An update check must never get in the way of an export.
+        pass
     return None
+
+def download_url(version):
+    # The Windows launcher unpacks only the application files, without the ZIP's .cmd.
+    launcher=sys.platform=='win32' and not (ROOT/'P5X Companion.cmd').is_file()
+    name='p5x-companion-pktmon-x64.exe' if launcher else 'P5X-Companion-Live.zip'
+    return f'{RELEASES_URL}/download/v{version}/{name}'
+
+# The window follows reliquary-archiver: tagged cards, a step track, pill buttons, gold on dark.
+# Tk draws jagged curves, so shapes and icons are small anti-aliased images made here.
+COLOR={'bg':'#0f0c07','panel':'#1a1710','well':'#090704','line':'#3b3121','accent':'#e9c175','secondary':'#aa7fe4',
+       'primary':'#f2e6d2','on_primary':'#19150e','text':'#f1eade','muted':'#b9b0a0','faint':'#82796a',
+       'good':'#5ddae0','bad':'#ef6661','on_accent':'#161107','wash':'#2b2820','hover':'#3a362c','dim':'#3a362f'}
+ARCS=[[(12+r*math.cos(math.radians(a+s)),12+r*math.sin(math.radians(a+s))) for a in range(-48,49,12)]
+      for r in (5.5,9.5) for s in (0,180)]
+GLYPHS={'check':[[(5,12.5),(10,17.5),(19,7)]],'alert':[[(12,5),(12,14)],[(12,19),(12,19)]],
+        'down':[[(12,4),(12,15)],[(7,10.5),(12,15.5),(17,10.5)],[(5,20),(19,20)]],
+        'copy':[[(9,9),(20,9),(20,20),(9,20),(9,9)],[(5,15),(4,15),(4,4),(15,4),(15,5)]],
+        'folder':[[(3,5.5),(9,5.5),(11.5,8.5),(21,8.5),(21,19),(3,19),(3,5.5)]],
+        'sliders':[[(4,8),(20,8)],[(4,16),(20,16)],[(15,5.5),(15,10.5)],[(9,13.5),(9,18.5)]],
+        'cast':[[(12,12),(12,12)]]+ARCS,'chevron':[[(9,6),(15,12),(9,18)]],'close':[[(6,6),(18,18)],[(18,6),(6,18)]],
+        'help':[[(8.5,9),(9,6.8),(11,5.2),(13.5,5.4),(15.3,7.2),(15.2,9.4),(13.5,11.2),(12,12.6),(12,14.5)],[(12,19),(12,19)]],
+        'card':[[(5,2.5),(19,2.5),(19,21.5),(5,21.5),(5,2.5)],[(12,7),(15.5,12),(12,17),(8.5,12),(12,7)]]}
+
+def png(w,h,rows):
+    def chunk(kind,data):
+        return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
+    return (b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+
+            chunk(b'IDAT',zlib.compress(b''.join(b'\0'+row for row in rows),1))+chunk(b'IEND',b''))
+
+def rgb(color):return tuple(bytes.fromhex(color[1:]))
+
+def plate_png(w,h,radii,fill,edge=None,width=1,sheen=0,alpha=1):
+    """Rounded panel. Radii run clockwise from the top left; sheen lightens the top."""
+    def cover(x,y,inset):
+        left,top=x<w/2,y<h/2
+        r=max(0,radii[(0 if left else 1) if top else (3 if left else 2)]-inset)
+        dx=(x if left else w-x)-inset;dy=(y if top else h-y)-inset
+        d=r-math.hypot(r-dx,r-dy) if dx<r and dy<r else min(dx,dy)
+        return min(1,max(0,d+.5))
+    base=rgb(fill);rim=rgb(edge or fill)
+    side=min(math.ceil(max(radii))+width+1,w//2)
+    def row(y):
+        glow=sheen*max(0,1-y/(h*.35))
+        top=[c+(255-c)*glow for c in base]
+        def dot(x):
+            inner=cover(x+.5,y+.5,width) if edge else 1
+            return bytes([*(round(a*inner+b*(1-inner)) for a,b in zip(top,rim)),round(255*alpha*cover(x+.5,y+.5,0))])
+        return b''.join(map(dot,range(side)))+dot(side)*(w-2*side)+b''.join(map(dot,range(w-side,w)))
+    return png(w,h,map(row,range(h)))
+
+def glyph_png(name,size,color,stroke=1.6):
+    lines=[[(x*size/24,y*size/24) for x,y in line] for line in GLYPHS[name]]
+    def near(x,y,a,b):
+        vx,vy=b[0]-a[0],b[1]-a[1];n=vx*vx+vy*vy
+        t=min(1,max(0,((x-a[0])*vx+(y-a[1])*vy)/n)) if n else 0
+        return math.hypot(x-a[0]-t*vx,y-a[1]-t*vy)
+    def dot(x,y):
+        d=min(near(x+.5,y+.5,a,b)-(0 if a!=b else .5) for line in lines for a,b in zip(line,line[1:]))
+        return bytes([*rgb(color),round(255*min(1,max(0,stroke/2-d+.5)))])
+    return png(size,size,(b''.join(dot(x,y) for x in range(size)) for y in range(size)))
+
+def split_message(text):
+    """Status and error texts read 'Headline. Detail', for the card and the command line alike."""
+    found=re.match(r'(.{1,44}?)([.…?!])\s+(.+)',text,re.S)
+    if not found:return text.rstrip('.'),''
+    return found[1]+(found[2] if found[2]!='.' else ''),found[3]
+
+def step_of(text):
+    """Capture, Log in, Load account."""
+    return 1 if text.startswith(('Log in','Log out')) else 2 if text.startswith(('Reading','Saving')) else 0
+
+SOURCES={'title':('At title screen','Get to the title screen',
+                  'Do not go into the game yet. Start the capture and wait until it says “Log in to the game”.'),
+         'ingame':('Signed in now','Already in the game?',
+                   'Start the capture and wait until it tells you to log out to the title screen and back in.'),
+         'launch':('Wait for launch','Launch the game',
+                   'Start the capture, then open the game within five minutes. Do not go into the game until it says “Log in to the game”.')}
+FORMAT_LABELS={'inventory':'Inventory JSON','simulator':'Simulator sets only','web':'Offline viewer','csv':'CSV tables',
+               'protected':'Windows-protected copy'}
+
 def gui(out=None):
     import tkinter as tk
-    from tkinter import ttk,filedialog
-    win=tk.Tk(); win.title('P5X Companion'); win.geometry('725x635');win.minsize(660,615)
-    top=tk.Frame(win,bg='#242229');top.pack(fill='x')
-    tk.Label(top,text='Companion    /    Card inventory',bg='#242229',fg='white',font=('Segoe UI',16,'bold'),pady=13,padx=21).pack(anchor='w')
-    frame=ttk.Frame(win,padding=(23,13));frame.pack(fill='both',expand=True)
-    def heading(t):ttk.Label(frame,text=t,font=('Segoe UI',11,'bold')).pack(anchor='w',pady=(8,4))
-    def line():
-        r=ttk.Frame(frame);r.pack(fill='x',pady=4);return r
-    heading('1   Source')
-    row=line();mode=tk.StringVar(value='file');src=tk.StringVar(value=str(default_sample() or ''))
-    output=tk.StringVar(value=str(out or ROOT/'Exports'))
-    for val,name in [('file','Saved sample / JSON'),('ingame','Signed in now'),('title','At title screen'),('launch','Wait for launch')]:
-        ttk.Radiobutton(row,text=name,variable=mode,value=val).pack(side='left',padx=(0,20))
-    row=line()
-    def select():
-        x=filedialog.askopenfilename(filetypes=[('Inventory','*.dpapi *.json')])
-        if x:src.set(x);mode.set('file')
-    ttk.Entry(row,textvariable=src).pack(side='left',fill='x',expand=True)
-    ttk.Button(row,text='Browse...',command=select).pack(side='right',padx=(10,0))
-    helptext=tk.StringVar()
-    def explain(*args):
-        warning='Unofficial tool. Live capture may put your account at risk. ' if mode.get()!='file' else ''
-        helptext.set(warning+{'file':'Offline replay. No login, network or administrator rights needed.',
-        'ingame':'One login only. Wait for READY, then return to title and sign in.',
-        'launch':'Click Start export first. Open the game within five minutes. Wait for READY at the title screen.',
-        'title':'Stay at the title screen. Wait for READY before signing in.'}[mode.get()])
-    mode.trace_add('write',explain);explain()
-    ttk.Label(frame,textvariable=helptext,foreground='#55555d',wraplength=620).pack(anchor='w')
-    heading('2   Outputs')
-    fmt={}
-    for n,(k,label) in enumerate([('simulator','Simulator · equipped sets only'),('inventory','Inventory JSON · cards, roster, gear'),('web','Offline browser viewer'),('csv','Cards, wearers and sets CSV'),('protected','Windows-protected inventory copy')]):
-        if k not in FORMATS:continue
-        if n%2==0:row=line()
-        fmt[k]=tk.BooleanVar(value=k in DEFAULT_FORMATS)
-        ttk.Checkbutton(row,text=label,variable=fmt[k],width=36).pack(side='left')
-    maybe=tk.BooleanVar(value=False)
-    ttk.Checkbutton(frame,text='Include candidate set names in simulator import (review Sets.csv first)',variable=maybe).pack(anchor='w',pady=4)
-    ttk.Label(frame,text='Each run reads one login or saved file. Live capture on macOS and Linux is experimental.',
-              foreground='#55555d',wraplength=630).pack(anchor='w')
-    heading('3   Export folder')
-    row=line()
-    def choose():
-        v=filedialog.askdirectory()
-        if v:output.set(v)
-    ttk.Entry(row,textvariable=output).pack(side='left',fill='x',expand=True)
-    ttk.Button(row,text='Choose...',command=choose).pack(side='right',padx=(10,0))
-    status=tk.StringVar(value='Ready for offline export. Live mode runs only when selected.')
-    status_line=tk.Label(frame,textvariable=status,font=('Segoe UI',10,'bold'),fg='#9a1b35',justify='left',wraplength=625,anchor='w')
-    status_line.pack(fill='x',pady=(12,7))
-    messages=queue.Queue();cancel=threading.Event();last=[None];busy=[False]
-    def worker(options):
-        try:messages.put(('ok',execute(options,lambda t:messages.put(('status',t)),cancel)))
+    from tkinter import filedialog,font
+    import webbrowser
+    win=tk.Tk();win.title('P5X Companion');win.geometry('540x660');win.configure(bg=COLOR['bg'])
+    if sys.platform=='win32':
+        import ctypes
+        try:  # Dark title bar, where Windows has one
+            win.update_idletasks()
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(ctypes.windll.user32.GetParent(win.winfo_id())),20,
+                                                       ctypes.byref(ctypes.c_int(1)),4)
+        except (OSError,AttributeError):pass
+    c=tk.Canvas(win,bg=COLOR['bg'],highlightthickness=0,takefocus=1);c.pack(fill='both',expand=True)
+    have=set(font.families(win))
+    face=next((f for f in ('Barlow Semi Condensed','Segoe UI','Helvetica Neue','Noto Sans','DejaVu Sans') if f in have),
+              font.nametofont('TkDefaultFont').actual('family'))
+    strong=(face+' SemiBold','normal') if face+' SemiBold' in have else ('Segoe UI Semibold','normal') \
+        if face=='Segoe UI' and 'Segoe UI Semibold' in have else (face,'bold')
+    mono=font.nametofont('TkFixedFont').actual('family')
+    # Negative sizes are pixels, so text and shapes keep their proportions on every system.
+    fonts={k:font.Font(win,family=f,weight=b,size=-n) for k,(f,b),n in [
+        ('headline',strong,24),('title',strong,16),('label',strong,13),('button',strong,14),('number',strong,31),
+        ('body',(face,'normal'),14),('small',(face,'normal'),12),('mono',(mono,'normal'),11)]}
+
+    ui={'state':'idle','source':'title','step':0,'title':'','detail':'','file':False,'note':None,'folder':None,'update':None,
+        'update_text':None,'settings':False,'copied':False,'focus':None,'hover':None}
+    formats={k:k in DEFAULT_FORMATS for k in FORMAT_LABELS if k in FORMATS}
+    options={'candidates':False,'out':str(out or ROOT/'Exports')}
+    messages=queue.Queue();cancel=threading.Event()
+    images={};actions={};faces={};size=[0,0]
+
+    def image(make,*args,**kwargs):
+        key=(make,args,tuple(kwargs.items()))
+        if key not in images:images[key]=tk.PhotoImage(master=win,data=make(*args,**kwargs))
+        return images[key]
+    def write(x,y,text,style,color,width=0,anchor='nw',tags=()):
+        item=c.create_text(x,y,text=text,font=fonts[style],fill=COLOR[color],width=width,anchor=anchor,tags=tags)
+        return c.bbox(item)[3]
+    def glyph(x,y,name,n,color,tags=()):
+        c.create_image(x,y,image=image(glyph_png,name,n,COLOR[color]),tags=tags)
+    def fit(text,style,width):
+        """Keep the end of a path, which says which folder it is."""
+        if fonts[style].measure(text)<=width:return text
+        while text and fonts[style].measure('…'+text)>width:text=text[1:]
+        return '…'+text
+    def press(key,x,y,w,h,fill,hover,command,radius=None):
+        """The clickable face under a button's label. Tab and Space reach it too."""
+        r=(h/2 if radius is None else radius,)*4
+        edge=dict(edge=COLOR['accent'],width=2) if ui['focus']==key else {}
+        normal=image(plate_png,w,h,r,COLOR[fill],**edge)
+        faces[key]=(c.create_image(x,y,image=normal,anchor='nw',tags='b:'+key),normal,image(plate_png,w,h,r,COLOR[hover],**edge))
+        actions[key]=command
+        return 'b:'+key
+    def pill(key,right,y,label,command,kind='wash',icon=None,enabled=True,left=None):
+        """Ends at right, or starts at left. Returns its other side."""
+        ink='on_primary' if kind=='primary' else 'accent' if kind=='panel' else 'text'
+        w=fonts['button'].measure(label)+(24 if kind=='panel' else 36)+(22 if icon else 0)
+        x=right-w if left is None else left
+        if enabled:tag=press(key,x,y,w,34,kind,{'primary':'text','panel':'wash'}.get(kind,'hover'),command)
+        else:
+            tag='';ink='faint';c.create_image(x,y,image=image(plate_png,w,34,(17,)*4,COLOR['wash'],alpha=.5),anchor='nw')
+        if icon:glyph(x+25,y+17,icon,16,ink,tag)
+        write(x+w/2+(11 if icon else 0),y+17,label,'button',ink,anchor='center',tags=tag)
+        return x if left is None else x+w
+    def ring(key,x,y,name,command,fill='wash'):
+        glyph(x+17,y+17,name,18,'text',press(key,x,y,34,34,fill,'hover',command))
+    def hairline(x,y,w,color='line',**kwargs):c.create_line(x,y,x+w,y,fill=COLOR[color],**kwargs)
+    def card(y,label,color,body,lead=False):
+        """Draw the contents first, then slide a plate of the right height under them."""
+        bottom=body(X+22,y+24,WIDTH-44)
+        r=(0,26,0,26) if lead else (14,)*4
+        plate=image(plate_png,WIDTH,int(bottom-y),r,COLOR['panel'],edge='#2a261d',sheen=.05)
+        c.tag_lower(c.create_image(X,y,image=plate,anchor='nw'))
+        w=fonts['label'].measure(label)+22
+        c.create_rectangle(X+18,y-12,X+18+w,y+12,fill=COLOR[color],width=0)
+        write(X+18+w/2,y,label,'label','on_accent',anchor='center')
+        return bottom+26
+
+    def track(x,y,w,blocked):
+        centers=[x+44,x+w/2,x+w-44]
+        for i in (0,1):
+            hairline(centers[i]+19,y+15,centers[i+1]-centers[i]-38,'accent' if i<ui['step'] else 'dim',width=3,capstyle='round')
+        for i,label in enumerate(('Capture','Log in','Load account')):
+            state='done' if i<ui['step'] else 'todo' if i>ui['step'] else 'bad' if blocked else 'accent'
+            if state=='done':
+                c.create_image(centers[i],y+15,image=image(plate_png,30,30,(15,)*4,COLOR['accent']))
+                glyph(centers[i],y+15,'check',16,'on_accent')
+            else:
+                if state=='accent':
+                    for n,a in ((46,.07),(39,.13)):c.create_image(centers[i],y+15,image=image(plate_png,n,n,(n/2,)*4,COLOR['accent'],alpha=a))
+                c.create_image(centers[i],y+15,image=image(plate_png,30,30,(15,)*4,COLOR['panel'],edge=COLOR['dim' if state=='todo' else state],width=2))
+                if state=='accent':c.create_image(centers[i],y+15,image=image(plate_png,10,10,(5,)*4,COLOR['accent']))
+                if state=='bad':glyph(centers[i],y+15,'alert',16,'bad')
+            write(centers[i],y+38,label,'label',{'done':'muted','todo':'faint','bad':'bad','accent':'text'}[state],anchor='n')
+        hairline(x,y+68,w)
+        return y+82
+
+    def status(x,y,w):
+        state=ui['state']
+        if state=='ready':
+            y=write(x,y,'Archive ready','headline','text')+12;hairline(x,y,w)
+            counts=[('Cards',ui['note']['cards']),('Awareness',ui['note']['knownAwareness']),('5★ ranks',ui['note']['equippedFiveStarRanks'])]
+            for i,(label,n) in enumerate(counts):
+                middle=x+w*(2*i+1)/6
+                write(middle,y+16,f'{n:,}','number','accent',anchor='n')
+                write(middle,y+56,label,'label','muted',anchor='n')
+                if i:c.create_line(x+w*i/3,y+26,x+w*i/3,y+66,fill=COLOR['line'])
+            y+=92
+            pill('again',x+w,y,'Capture again',reset)
+            write(x,y+17,'Log in again to update it.','small','faint',anchor='w')
+            return y+50
+        if not ui['file']:y=track(x,y,w,state=='error')
+        title,detail=SOURCES[ui['source']][1:] if state=='idle' else (ui['title'],ui['detail'])
+        indent=0
+        if state=='error':glyph(x+10,y+16,'alert',22,'bad');indent=26
+        y=write(x+indent,y,title,'headline','text',w-indent)
+        if detail:y=write(x,y+4,detail,'body','muted',w)
+        y+=14
+        if state=='idle':
+            left=x
+            for key,(label,*_) in SOURCES.items():
+                left=pill('source-'+key,0,y,label,lambda key=key:choose(key),'hover' if key==ui['source'] else 'panel',left=left)+4
+            y+=46
+            if sys.platform=='win32':
+                y=write(x,y,'Windows asks for permission each time you start a capture.','small','muted',w)+12
+            pill('start',0,y,'Start capture',start,'primary',left=x)
+        elif state=='busy':pill('cancel',0,y,'Cancelling…' if cancel.is_set() else 'Cancel',stop,enabled=not cancel.is_set(),left=x)
+        else:pill('retry',0,y,'Back',reset,'primary',left=x)
+        return y+52
+
+    def option(x,y,icon,title,detail,dot=None,path=None):
+        c.create_image(x+19,y+22,image=image(plate_png,38,38,(19,)*4,COLOR['well'],edge='#6b5a3a'))
+        glyph(x+19,y+22,icon,18,'accent')
+        write(x+52,y,title,'title','text')
+        if dot:c.create_image(x+56,y+31,image=image(plate_png,7,7,(3.5,)*4,COLOR[dot]))
+        write(x+(66 if dot else 52),y+31,detail,'small','good' if dot=='good' else 'muted',anchor='w')
+        if path:write(x+52,y+48,path,'mono','faint',anchor='w')
+    def simulator(x,y,w):
+        folder=ui['folder']
+        linked=folder and (folder/'Inventory.json').is_file() and paired_inventory(folder).is_file()
+        detail=('Available after login' if not folder else 'Turn on Inventory JSON in Settings' if not linked else
+                'Copied. Paste it into Link Inventory.json…' if ui['copied'] else 'Link this file once in Revelation Cards')
+        edge=pill('copy',x+w,y+5,'Copy',copy_path,icon='copy',enabled=bool(linked))
+        if linked:
+            edge-=42;ring('show-linked',edge,y+5,'folder',lambda:open_folder(paired_inventory(folder).parent))
+        option(x,y,'cast','Live Import',detail,'good' if linked else 'faint',
+               linked and fit(str(paired_inventory(folder)),'mono',edge-x-66))
+        y+=66;hairline(x+4,y,w-8,dash=(5,5))
+        for side in (X,X+WIDTH):c.create_image(side,y,image=image(plate_png,16,16,(8,)*4,COLOR['bg']))
+        y+=18
+        pill('show',x+w,y+5,'Show in folder',lambda:open_folder(folder),'primary' if folder else 'wash','down',bool(folder))
+        option(x,y,'down','Export file','Open it in the simulator' if folder else 'Available after login')
+        return y+60
+    def update_card(x,y,w):
+        edge=pill('update-now',x+w,y-6,'Download',download,'primary','down')
+        pill('update-later',edge-4,y-6,'Later',lambda:change(update=None),'panel')
+        write(x,y+11,ui['update_text'] or f"Version {ui['update']} is available",'label','text',anchor='w')
+        return y+40
+    def settings(x,y,w):
+        write(x,y,'Settings','headline','text');ring('close',x+w-34,y-2,'close',toggle_settings)
+        y+=48;write(x,y,'Export formats','label','muted');y+=26
+        def toggle(key,label,on,command):
+            tag=press(key,x,y,w,32,'panel','wash',command,8)
+            box=image(plate_png,20,20,(5,)*4,COLOR['accent' if on else 'well'],edge=COLOR['accent' if on else 'faint'])
+            c.create_image(x+18,y+16,image=box,tags=tag)
+            if on:glyph(x+18,y+16,'check',14,'on_accent',tag)
+            write(x+38,y+16,label,'body','text',anchor='w',tags=tag)
+        def flip(store,key):store[key]=not store[key];draw()
+        for key,on in formats.items():
+            toggle('format-'+key,FORMAT_LABELS[key],on,lambda key=key:flip(formats,key));y+=34
+        y+=10;write(x,y,'Simulator sets','label','muted');y+=26
+        toggle('candidates','Include tentative set names (review Sets.csv first)',options['candidates'],lambda:flip(options,'candidates'))
+        y+=46;write(x,y,'Export folder','label','muted')
+        edge=pill('choose',x+w,y+20,'Choose…',choose_folder)
+        write(x,y+37,fit(options['out'],'mono',edge-x-14),'mono','text',anchor='w')
+        return y+72
+
+    def draw():
+        nonlocal X,WIDTH
+        if not size[0]:return  # An update reply can beat the first layout.
+        c.delete('all');actions.clear();faces.clear();ui['hover']=None
+        if len(images)>300:images.clear()
+        w,h=size;WIDTH=min(480,w-44);X=(w-WIDTH)//2
+        glyph(33,37,'card',32,'accent')
+        write(56,19,'P5X Companion','title','text');write(56,39,'Version '+VERSION,'small','muted')
+        ring('settings',w-52,20,'sliders',toggle_settings,'hover' if ui['settings'] else 'wash')
+        y=88
+        if ui['settings']:y=card(y,'Settings','accent',settings,True)
+        else:
+            if ui['update']:y=card(y,'Update','accent',update_card)
+            y=card(y,'Archive' if ui['state']=='ready' or ui['file'] else 'Capture','accent',status,True)
+            y=card(y,'Simulator','secondary',simulator)
+        # One line ties the cards together, as in the reference.
+        c.create_line(X-7,96,X-7,y-32,X-7,y-19,X+6,y-19,X+WIDTH*.42,y-19,fill='#4a463c',smooth=False)
+        need=int(y)+44;foot=max(h,need)-52
+        edge=pill('open-file',0,foot,'Open saved file',open_file,icon='folder',enabled=ui['state']!='busy',left=18)
+        pill('simulator',0,foot,'Open simulator',open_simulator,icon='chevron',left=edge+8)
+        ring('help',w-52,foot,'help',lambda:webbrowser.open_new_tab(RELEASES_URL.removesuffix('/releases')+'#readme'))
+        for r in (90,150,158,240,330):c.tag_lower(c.create_oval(w-r,-r+40,w+r,r+40,outline='#1f1a10'))
+        for r in (60,130,210):c.tag_lower(c.create_oval(-r,h-r-40,r,h+r-40,outline='#1c1810'))
+        # Never let a card slide under the footer, but stay on small screens.
+        need=min(need,win.winfo_screenheight()-90)
+        win.minsize(520,need)
+        if h<need:win.geometry(f'{w}x{need}')
+    X=WIDTH=0
+    def change(**values):ui.update(values);draw()
+    def resized(event):
+        if [event.width,event.height]!=size:size[:]=event.width,event.height;draw()
+    def under():
+        return next((t[2:] for t in c.gettags('current') if t.startswith('b:')),None)
+    def hover(event=None,gone=False):
+        key=None if gone else under()
+        if key!=ui['hover']:
+            for k,face_index in ((ui['hover'],1),(key,2)):
+                if k in faces:c.itemconfig(faces[k][0],image=faces[k][face_index])
+            ui['hover']=key;c.config(cursor='hand2' if key else '')
+    def click(event):
+        ui['focus']=None;c.focus_set()
+        if under() in actions:actions[under()]()
+    def tab(step):
+        keys=sorted(actions,key=lambda k:(c.coords(faces[k][0])[1]//20,c.coords(faces[k][0])[0]))
+        at=keys.index(ui['focus']) if ui['focus'] in keys else -1 if step>0 else 0
+        change(focus=keys[(at+step)%len(keys)]);return 'break'
+    def activate(event):
+        if ui['focus'] in actions:actions[ui['focus']]()
+
+    def choose(key):change(source=key)
+    def reset():change(state='idle',step=0,file=False)
+    def toggle_settings():change(settings=not ui['settings'])
+    def choose_folder():
+        folder=filedialog.askdirectory()
+        if folder:options['out']=folder;draw()
+    def stop():cancel.set();draw()
+    def open_file():
+        path=filedialog.askopenfilename(filetypes=[('Inventory','*.dpapi *.json')])
+        if path:run(path)
+    def start():run(None)
+    def run(path):
+        chosen=[k for k,on in formats.items() if on]
+        if not chosen:
+            change(state='error',step=0,file=bool(path),settings=False,title='Nothing to export',detail='Turn on a format in Settings.');return
+        opts=argparse.Namespace(input=path,capture=None if path else ui['source'],formats=chosen,
+                                candidates=options['candidates'],out=options['out'])
+        cancel.clear()
+        change(state='busy',step=0,file=bool(path),settings=False,folder=None,copied=False,
+               title='Reading saved file…' if path else 'Starting capture…',detail='')
+        threading.Thread(target=worker,args=(opts,),daemon=True).start()
+    def worker(opts):
+        try:messages.put(('ok',execute(opts,lambda t:messages.put(('status',t)),cancel)))
         except Exception as e:messages.put(('error',str(e)[:220]))
     def poll():
         while not messages.empty():
             kind,data=messages.get_nowait()
-            if kind=='status':status.set(data);continue
-            busy[0]=False;start.config(state='normal');stop.config(state='disabled')
-            if kind=='ok':
-                data,note=data
-                summary=archive_summary(note)
-                last[0]=data;show.config(state='normal');status_line.config(fg='#146247')
-                if (data/'Inventory.json').is_file() and paired_inventory(data).is_file():
-                    link.config(state='normal');copy.config(state='normal')
-                    summary+='\nLink this file once, then use Live import to review new logins.'
-                    location.set(str(paired_inventory(data)))
-                status.set(summary)
+            if kind=='update':change(update=data)
+            elif kind=='status':
+                title,detail=split_message(data)
+                change(step=max(ui['step'],step_of(data)),title=title,detail=detail)
+            elif kind=='ok':change(state='ready',folder=data[0],note=data[1])
+            elif cancel.is_set():reset()
             else:
-                status.set('Not exported: '+data);status_line.config(fg='#9a1b35')
+                title,detail=split_message(data)
+                if not detail:title,detail="Couldn't export",data
+                change(state='error',title=title,detail=detail)
         win.after(100,poll)
-    def launch():
-        fs=[k for k,v in fmt.items() if v.get()]
-        if not fs or not output.get().strip() or (mode.get()=='file' and not src.get()):
-            status.set('Choose an input, at least one format and an output folder.');return
-        opts=argparse.Namespace(input=src.get(),capture=None if mode.get()=='file' else mode.get(),formats=fs,
-                                candidates=maybe.get(),out=output.get())
-        start.config(state='disabled');stop.config(state='normal');show.config(state='disabled')
-        link.config(state='disabled');copy.config(state='disabled');location.set('')
-        busy[0]=True;cancel.clear();status_line.config(fg='#9a1b35')
-        threading.Thread(target=worker,args=(opts,),daemon=True).start()
     def close():
         cancel.set()
-        if busy[0]:win.after(200,close)
+        if ui['state']=='busy':win.after(200,close)
         else:win.destroy()
-    row=line()
-    start=ttk.Button(row,text='Start export',command=launch);start.pack(side='left')
-    stop=ttk.Button(row,text='Cancel',command=cancel.set,state='disabled');stop.pack(side='left',padx=8)
-    show=ttk.Button(row,text='Open result folder',command=lambda:open_folder(last[0]),state='disabled')
-    show.pack(side='right')
-    heading('4   Pair with Revelation Cards')
-    location=tk.StringVar()
-    ttk.Entry(frame,textvariable=location,state='readonly').pack(fill='x')
     def copy_path():
-        win.clipboard_clear()
-        win.clipboard_append(location.get())
-        status.set('Path copied. Choose Link inventory file in Cards and select Inventory.json.')
+        win.clipboard_clear();win.clipboard_append(str(paired_inventory(ui['folder'])))
+        change(copied=True)
     def open_simulator():
-        import webbrowser
         # Never pass a local path, identifier, credential or inventory to the browser.
-        if not webbrowser.open_new_tab(SIMULATOR_URL):
-            status.set('Open p5x-simulator.com and choose Revelation Cards.')
-    row=line()
-    ttk.Button(row,text='Open simulator',command=open_simulator).pack(side='left')
-    copy=ttk.Button(row,text='Copy file path',command=copy_path,state='disabled')
-    copy.pack(side='left',padx=8)
-    link=ttk.Button(row,text='Show linked inventory',command=lambda:open_folder(paired_inventory(last[0]).parent),state='disabled')
-    link.pack(side='right')
-    win.update_idletasks()
-    win.geometry(f"{max(725,win.winfo_reqwidth()+18)}x{max(645,win.winfo_reqheight()+70)}")
+        webbrowser.open_new_tab(SIMULATOR_URL)
+    def download():
+        opened=webbrowser.open_new_tab(download_url(ui['update']))
+        change(update_text='Downloaded? Run the new version.' if opened else 'Get it from Releases on GitHub')
+    def check_update():
+        version=newer_release()
+        if version:messages.put(('update',version))
+    c.bind('<Configure>',resized);c.bind('<Motion>',hover);c.bind('<Leave>',lambda e:hover(gone=True));c.bind('<Button-1>',click)
+    c.bind('<Tab>',lambda e:tab(1));c.bind('<Shift-Tab>',lambda e:tab(-1))
+    if win.tk.call('tk','windowingsystem')=='x11':c.bind('<ISO_Left_Tab>',lambda e:tab(-1))
+    c.bind('<space>',activate);c.bind('<Return>',activate);c.focus_set()
+    threading.Thread(target=check_update,daemon=True).start()
     win.protocol('WM_DELETE_WINDOW',close);poll();win.mainloop()
 
 def main():
+    if sys.stdout:sys.stdout.reconfigure(errors='replace')  # A narrow code page must not stop a capture.
     p=argparse.ArgumentParser(description='P5X Companion. No arguments opens the desktop app.')
     arg=p.add_mutually_exclusive_group()
     arg.add_argument('--input',type=Path,help='Local .dpapi, original inventory JSON or v2 JSON')

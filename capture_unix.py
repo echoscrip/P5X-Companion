@@ -215,7 +215,7 @@ def read_flow(exe, flow, still_owned, deadline, log, cancel, parse):
                     first = not stream.bulk
                     stream.feed(part)
                     if first and stream.bulk:
-                        log('Receiving the login. Stay in game.')
+                        log('Reading account… Receiving the login. Stay in the game.')
                 now = time.monotonic()
                 if now >= check_at:
                     if not still_owned():
@@ -224,7 +224,7 @@ def read_flow(exe, flow, still_owned, deadline, log, cancel, parse):
                     check_at = now + 0.3
                 if stream.last_bulk and now - stream.last_bulk > 2:
                     require(now < deadline and not cancel.is_set() and still_owned(), 'Capture stopped.')
-                    log('Checking for a single complete inventory…')
+                    log('Reading account… Checking for a complete card list.')
                     return stream.finish(parse)
             raise ValueError('Stopped or timed out. No export.')
     finally:
@@ -255,7 +255,8 @@ def capture(mode, log, cancel, parse, check_only=False):
     current = lambda: channels(pid, original)
     initial = current()
     require(bool(initial) == (mode == 'ingame'), 'Choose the mode matching the game: title screen or signed in.')
-    log('READY: Return to title and sign in again.' if initial else 'READY: Log in to the game in this client.')
+    log('Log out to the title screen and back in. Keep this client open.' if initial else
+        'Log in to the game. Use the client that is already open.')
     deadline = time.monotonic()+300
     tried = set(initial)
     while time.monotonic() < deadline and not cancel.is_set() and len(tried) < 9:
