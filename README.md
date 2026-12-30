@@ -67,6 +67,12 @@ Open a rotation, select one character or a party, and optionally preset sets or 
 - For a protected `.dpapi` sample, use **Saved sample / JSON** in the desktop app on the original Windows account. Click **Start export**. You do not need to sign in again.
 - Existing files keep the ranks they contain. Re-exporting an older file cannot recover missing ranks. Use saved ranks or a new login instead. Raw capture files are not accepted.
 
+### updates
+
+When the desktop window opens, Companion asks GitHub for the latest release number. If yours is older, a bar at the top offers **Download update**, **What's new** and **Later**. The download opens in your browser; close Companion and open the new version. Companion never replaces itself. The request contains no inventory or account data; GitHub sees it like any visit to its site. If the check fails, for example when you are offline, the app works as usual.
+
+The command line and the offline ZIP do not check for updates.
+
 ### cli usage
 
 From the extracted Live ZIP or source checkout, run these with Python 3.11 or newer. On Windows use `py -3.14` instead of `python3`. Only the GUI requires Tk.
@@ -114,6 +120,8 @@ The Live, offline and developer kit ZIPs and their SHA-256 files appear in `dist
 ```powershell
 py -3.14 -I -S -B build_windows.py
 ```
+
+For a release, set the same version in `VERSION` (`companion.py`) and `AssemblyVersion` (`Launcher.cs`), then tag it `vX.Y.Z`. The update check compares that tag with `VERSION`.
 
 The launcher contains the same four application files as the Live ZIP. It opens them in a private session folder, starts your installed Python and removes those session files on exit. It does not install Python, a driver or a background service. Compare each download with its matching `.sha256` file using `Get-FileHash`, `shasum -a 256` or `sha256sum`. A checksum is not a publisher signature.
 

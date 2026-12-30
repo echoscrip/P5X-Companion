@@ -1,6 +1,7 @@
 // One-file Windows launcher. Run as the player, never as administrator.
 // The four embedded files are the same plain source/data as the Live ZIP.
-// No installer, auto-update, drivers, startup items or network client.
+// No installer, self-replacement, drivers, startup items or network client.
+// The app window checks GitHub for a newer release; the player downloads it in their browser.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -10,7 +11,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("P5X Companion")]
 [assembly: AssemblyDescription("Local inventory JSON exporter")]
-[assembly: AssemblyVersion("0.6.0.0")]
+[assembly: AssemblyVersion("0.7.0.0")]
 
 internal static class Companion {
     static readonly string[] Files = {"companion.py", "reader.py", "catalog.json", "Browse.html"};

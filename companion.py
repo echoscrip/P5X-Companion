@@ -22,6 +22,10 @@ from collections import Counter, defaultdict
 
 ROOT=Path(__file__).resolve().parent
 SIMULATOR_URL='https://p5x-simulator.com/?cards=1'
+# Release tags are 'v'+VERSION. Bump this and Launcher.cs together (package.py compares them).
+VERSION='0.7.0'
+LATEST_URL='https://api.github.com/repos/echoscrip/P5X-Companion/releases/latest'
+RELEASES_URL='https://github.com/echoscrip/P5X-Companion/releases'
 
 def paired_inventory(snapshot):
     return snapshot.parent/'Companion latest'/'Inventory.json'
@@ -467,11 +471,34 @@ def open_folder(folder):
     else:
         subprocess.Popen(['/usr/bin/open' if sys.platform=='darwin' else '/usr/bin/xdg-open',str(Path(folder).resolve())])
 
+def newer_release():
+    """Newer published version such as '0.8.0', or None. Only the desktop window asks."""
+    import urllib.request
+    try:
+        request=urllib.request.Request(LATEST_URL,headers={'User-Agent':'P5X-Companion'})
+        with urllib.request.urlopen(request,timeout=8) as response:
+            tag=json.loads(response.read(1000000))['tag_name']
+        # Use nothing but a strict version number from the reply; links are built locally.
+        found=re.fullmatch(r'v([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})',tag)
+        latest=tuple(map(int,found.groups()))
+        if latest>tuple(map(int,VERSION.split('.'))):return '.'.join(map(str,latest))
+    except Exception:
+        # Offline, blocked or rate limited. An update check must never get in the way of an export.
+        pass
+    return None
+
+def download_url(version):
+    # The Windows launcher unpacks only the application files, without the ZIP's .cmd.
+    launcher=sys.platform=='win32' and not (ROOT/'P5X Companion.cmd').is_file()
+    name='p5x-companion-pktmon-x64.exe' if launcher else 'P5X-Companion-Live.zip'
+    return f'{RELEASES_URL}/download/v{version}/{name}'
+
 def default_sample():
     return None
 def gui(out=None):
     import tkinter as tk
     from tkinter import ttk,filedialog
+    import webbrowser
     win=tk.Tk(); win.title('P5X Companion'); win.geometry('725x635');win.minsize(660,615)
     top=tk.Frame(win,bg='#242229');top.pack(fill='x')
     tk.Label(top,text='Companion    /    Card inventory',bg='#242229',fg='white',font=('Segoe UI',16,'bold'),pady=13,padx=21).pack(anchor='w')
@@ -524,10 +551,24 @@ def gui(out=None):
     def worker(options):
         try:messages.put(('ok',execute(options,lambda t:messages.put(('status',t)),cancel)))
         except Exception as e:messages.put(('error',str(e)[:220]))
+    def offer_update(version):
+        bar=tk.Frame(win,bg='#fff1cc');bar.pack(fill='x',after=top)
+        text=tk.StringVar(value=f'Version {version} is available. You have {VERSION}.')
+        def download():
+            opened=webbrowser.open_new_tab(download_url(version))
+            text.set('Download opened. Run the new version next.' if opened else 'No browser opened. See Releases on GitHub.')
+        ttk.Button(bar,text='Later',command=bar.destroy).pack(side='right',padx=(0,21))
+        ttk.Button(bar,text="What's new",command=lambda:webbrowser.open_new_tab(f'{RELEASES_URL}/tag/v{version}')).pack(side='right',padx=8)
+        ttk.Button(bar,text='Download update',command=download).pack(side='right')
+        tk.Label(bar,textvariable=text,bg='#fff1cc',fg='#242229',pady=9,padx=21).pack(side='left')
+    def check_update():
+        version=newer_release()
+        if version:messages.put(('update',version))
     def poll():
         while not messages.empty():
             kind,data=messages.get_nowait()
             if kind=='status':status.set(data);continue
+            if kind=='update':offer_update(data);continue
             busy[0]=False;start.config(state='normal');stop.config(state='disabled')
             if kind=='ok':
                 data,note=data
@@ -568,7 +609,6 @@ def gui(out=None):
         win.clipboard_append(location.get())
         status.set('Path copied. Choose Link inventory file in Cards and select Inventory.json.')
     def open_simulator():
-        import webbrowser
         # Never pass a local path, identifier, credential or inventory to the browser.
         if not webbrowser.open_new_tab(SIMULATOR_URL):
             status.set('Open p5x-simulator.com and choose Revelation Cards.')
@@ -580,6 +620,7 @@ def gui(out=None):
     link.pack(side='right')
     win.update_idletasks()
     win.geometry(f"{max(725,win.winfo_reqwidth()+18)}x{max(645,win.winfo_reqheight()+70)}")
+    threading.Thread(target=check_update,daemon=True).start()
     win.protocol('WM_DELETE_WINDOW',close);poll();win.mainloop()
 
 def main():

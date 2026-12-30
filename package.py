@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
@@ -44,6 +45,10 @@ def build():
     OUTPUT.mkdir(exist_ok=True)
     if hashlib.sha256(text('reader.py').encode()).hexdigest().upper() not in text('companion.py'):
         raise ValueError('Reader integrity check mismatch.')
+    # A stale version would offer every player the release they already run.
+    version = re.search(r"^VERSION='([0-9.]+)'$", text('companion.py'), re.M).group(1)
+    if f'AssemblyVersion("{version}.0")' not in text('Launcher.cs'):
+        raise ValueError('Launcher and app versions disagree.')
     build_zip('P5X-Companion-Live.zip', {'P5X Companion/'+name:text(name) for name in LIVE})
     build_zip('P5X-Inventory-Kit.zip', {'P5X Inventory Kit/'+name:text('interop/'+name) for name in KIT})
     data = json.loads(text('catalog.json'))

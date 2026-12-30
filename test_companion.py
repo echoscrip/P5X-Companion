@@ -297,6 +297,38 @@ class CompanionTests(unittest.TestCase):
             self.assertEqual(len(list(directory.glob('P5X-*'))),2)
             print('Synthetic Inventory.json SHA-256:',hashlib.sha256(content).hexdigest())
 
+    def test_update_check(self):
+        major,minor,patch = map(int,app['VERSION'].split('.'))
+        newer = f'{major}.{minor+1}.0'
+        def check(reply=None,error=None):
+            response = mock.MagicMock()
+            response.__enter__.return_value.read.return_value = reply
+            with mock.patch('urllib.request.urlopen',return_value=response,side_effect=error) as fetch:
+                result = app['newer_release']()
+            self.assertEqual(fetch.call_args.args[0].full_url,app['LATEST_URL'])
+            return result
+        def tag(value):
+            return json.dumps({'tag_name':value,'html_url':'https://example.invalid/'}).encode()
+        self.assertEqual(check(tag('v'+newer)),newer)
+        self.assertEqual(check(tag(f'v{major}.{minor+10}.0')),f'{major}.{minor+10}.0')
+        self.assertEqual(check(tag(f'v{major+1}.0.0')),f'{major+1}.0.0')
+        for same_or_older in (app['VERSION'],'0.6.0','0.0.1'):
+            self.assertIsNone(check(tag('v'+same_or_older)))
+        for bad in (tag(newer),tag(f'v{newer}-beta'),tag(f'v{newer}/../x'),tag(None),b'[]',b'{}',b'<html>',b''):
+            self.assertIsNone(check(bad))
+        self.assertIsNone(check(error=OSError('offline')))
+
+    def test_update_download_matches_edition(self):
+        base = 'https://github.com/echoscrip/P5X-Companion/releases/download/v9.8.7/'
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.dict(app['download_url'].__globals__,ROOT=Path(td)):
+            with mock.patch.object(sys,'platform','win32'):
+                self.assertEqual(app['download_url']('9.8.7'),base+'p5x-companion-pktmon-x64.exe')
+                (Path(td)/'P5X Companion.cmd').touch()
+                self.assertEqual(app['download_url']('9.8.7'),base+'P5X-Companion-Live.zip')
+            with mock.patch.object(sys,'platform','darwin'):
+                self.assertEqual(app['download_url']('9.8.7'),base+'P5X-Companion-Live.zip')
+
     def test_no_wait_or_capture_on_cancel(self):
         cancel = threading.Event()
         cancel.set()
