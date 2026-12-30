@@ -695,9 +695,8 @@ def gui(out=None):
             for key,(label,*_) in SOURCES.items():
                 left=pill('source-'+key,0,y,label,lambda key=key:choose(key),'hover' if key==ui['source'] else 'panel',left=left)+4
             y+=46
-            risk='Unofficial tool. Live capture may put your account at risk.'
-            if sys.platform=='win32':risk+=' Windows asks for permission each time you start a capture.'
-            y=write(x,y,risk,'small','muted',w)+12
+            if sys.platform=='win32':
+                y=write(x,y,'Windows asks for permission each time you start a capture.','small','muted',w)+12
             pill('start',0,y,'Start capture',start,'primary',left=x)
         elif state=='busy':pill('cancel',0,y,'Cancelling…' if cancel.is_set() else 'Cancel',stop,enabled=not cancel.is_set(),left=x)
         else:pill('retry',0,y,'Back',reset,'primary',left=x)
