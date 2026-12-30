@@ -366,7 +366,7 @@ try {
 """
 MESSAGES={
     'starting':'Checking the client and Windows Packet Monitor...',
-    'ready':'READY: Return to title, then sign in again in this same client.',
+    'ready':'READY: Log out to the title screen and back in. Keep this client open.',
     'checking':'Checking the in-game connection. Stay signed in for now.',
     'waiting-login':'READY: Log in to the game in this client.',
     'waiting-bulk':'Waiting for the incoming game data...',
@@ -374,15 +374,15 @@ MESSAGES={
     'validating':'Checking for a complete card list...'}
 FAIL={
     41:'The reader changed; no capture started.',42:'Use a signed 64-bit Python 3.14 installation from python.org.',
-    43:'Open one PC client before starting a capture.',44:'The Windows approval prompt was cancelled or failed.',
+    43:'Open one PC client before starting a capture.',44:'Administrator rights needed. The Windows prompt was cancelled or failed.',
     'not-ingame':'No open in-game connection. Use title mode if you are signed out.',
-    'not-at-title':'Already connected. Use in-game mode, or return to the title screen first.',
+    'not-at-title':'Already in? Log out to the title screen first, or choose Signed in now.',
     'wrong game client':'This is not the supported PC client.',
-    'client':'The client is unavailable.', 'no-baseline':'No traffic was verified. No file was captured.',
+    'client':'The client is unavailable.', 'no-baseline':'No network traffic from the game was seen.',
     'stopped':'Capture stopped or game closed.', 'timed-out':'Stopped after waiting for a login.',
     'ambiguous':'More than one eligible channel. Wait for the main screen and try in-game mode.',
-    'incomplete':'The monitor reported a gap or truncation. No partial inventory was exported.',
-    'no-list':'No complete supported card list was found. No partial inventory was exported.'}
+    'incomplete':'Capture interrupted. Log out to the title screen, start the export again, then log in.',
+    'no-list':'No complete login found. Start the export before logging in. If this repeats, this game version may not be supported yet.'}
 def capture(mode,log,cancel,check_only=False):
     ensure(mode in ('title','ingame'),'Invalid capture mode.')
     if sys.platform!='win32':
@@ -521,9 +521,9 @@ def gui(out=None):
     def explain(*args):
         warning='Unofficial tool. Live capture may put your account at risk. ' if mode.get()!='file' else ''
         helptext.set(warning+{'file':'Offline replay. No login, network or administrator rights needed.',
-        'ingame':'One login only. Wait for READY, then return to title and sign in.',
-        'launch':'Click Start export first. Open the game within five minutes. Wait for READY at the title screen.',
-        'title':'Stay at the title screen. Wait for READY before signing in.'}[mode.get()])
+        'ingame':'Already in? Wait for READY, then log out to the title screen and back in.',
+        'launch':'Start export, then open the game within five minutes. Do not go into the game until you see READY.',
+        'title':'Do not go into the game yet. Wait for READY at the title screen, then log in.'}[mode.get()])
     mode.trace_add('write',explain);explain()
     ttk.Label(frame,textvariable=helptext,foreground='#55555d',wraplength=620).pack(anchor='w')
     heading('2   Outputs')

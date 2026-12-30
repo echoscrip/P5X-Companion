@@ -255,7 +255,7 @@ def capture(mode, log, cancel, parse, check_only=False):
     current = lambda: channels(pid, original)
     initial = current()
     require(bool(initial) == (mode == 'ingame'), 'Choose the mode matching the game: title screen or signed in.')
-    log('READY: Return to title and sign in again.' if initial else 'READY: Log in to the game in this client.')
+    log('READY: Log out to the title screen and back in. Keep this client open.' if initial else 'READY: Log in to the game in this client.')
     deadline = time.monotonic()+300
     tried = set(initial)
     while time.monotonic() < deadline and not cancel.is_set() and len(tried) < 9:

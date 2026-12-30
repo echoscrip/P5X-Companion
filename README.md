@@ -13,10 +13,10 @@ Import **Revelation Cards, characters and equipped weapons** into [P5X-Simulator
 ## run
 
 - Download the [latest release](https://github.com/echoscrip/P5X-Companion/releases/latest).
-  - **Windows x64:** use [the launcher](https://github.com/echoscrip/P5X-Companion/releases/latest/download/p5x-companion-pktmon-x64.exe). It requires **64-bit Python 3.14 with Tk** from [python.org](https://www.python.org/downloads/windows/). Open the launcher normally. Approve the Windows prompt only when you start a live export. No separate capture driver is needed.
+  - **Windows x64:** use [the launcher](https://github.com/echoscrip/P5X-Companion/releases/latest/download/p5x-companion-pktmon-x64.exe). It requires **64-bit Python 3.14 with Tk** from [python.org](https://www.python.org/downloads/windows/). Open the launcher normally. Windows asks for permission each time you start a live export. No separate capture driver is needed.
   - **macOS / Linux:** extract the [Live ZIP](https://github.com/echoscrip/P5X-Companion/releases/latest/download/P5X-Companion-Live.zip), check the [pcap instructions](#pcap-instructions), then run `sh "P5X Companion.command"` in its folder. Live capture on these systems is experimental.
   - **Already have a JSON file?** Use the [offline ZIP](https://github.com/echoscrip/P5X-Companion/releases/latest/download/P5X-Companion.zip) on any of the three platforms. No Python or capture access needed.
-- **Launch the game and stop at the title screen. Do not enter the game yet.**
+- **Launch the game and get to the title screen. Do not go into the game yet.**
 - Open Companion. Choose **At title screen**, leave **Inventory JSON** selected, and click **Start export**. Wait for **READY**.
 
   <img src="./docs/waiting.svg" alt="At title screen selected. READY: Log in to the game in this client." width="510">
@@ -55,8 +55,10 @@ Open a rotation, select one character or a party, and optionally preset sets or 
 
 ### troubleshooting
 
-- **Already in the game?** Choose **Signed in now** and wait for READY before returning to the title screen and signing in again. If the client is closed, choose **Wait for launch** and open it within five minutes.
-- **No archive?** Check that only one local PC client is open and that the login finished. An incomplete card list does not replace the latest file.
+- **Already in the game?** You must log out and log back in. Choose **Signed in now**, wait for READY, then log out to the title screen and back in. If the client is closed, choose **Wait for launch** and open it within five minutes.
+- **No archive?** Make sure you fully enter the game; if you are still on the title screen, you need to log in. Check that only one local PC client is open.
+- **No network traffic or an interrupted capture?** You might have to disable your VPN, or turn Wi-Fi off and on. Then start the export again.
+- **No complete login found?** Start the export before logging in. If it keeps happening after a game update, wait for a Companion update. An incomplete card list does not replace the latest file.
 - **Can't find the file?** Use **Show linked inventory** or **Copy file path**. Paste the path in the file picker, not in a chat. The Windows launcher defaults to `%LOCALAPPDATA%\P5X Companion\Exports`. The Live ZIP defaults to `Exports` next to the scripts.
 - **No Link button?** Use **Open Inventory…**. The offline ZIP works in a browser even if the game runs on a different computer.
 - **Launcher won't start?** Check Python and Tk, or use the Live ZIP and run the preflight below. Do not turn off operating system protections.
